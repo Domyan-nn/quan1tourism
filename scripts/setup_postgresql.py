@@ -18,6 +18,16 @@ from sqlalchemy import MetaData, create_engine, func, select, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 
 
+# Keep POI images deferred until media rows exist; all other references follow
+# their parent here. Never silently drop a newly added application table.
+IMPORT_TABLES = (
+    "users", "categories", "languages", "pois", "media_assets", "poi_translations",
+    "sessions", "content_releases", "audit_logs", "poi_identities", "ai_jobs", "ai_workers",
+    "poi_engagements", "site_visit_sessions", "site_visit_daily", "site_presence_sessions",
+    "tours", "tour_stops", "tour_releases",
+)
+
+
 def save_configuration(url):
     RUNTIME.mkdir(exist_ok=True)
     lines = (
@@ -37,19 +47,12 @@ def copy_sqlite(target_engine, source_path):
     source_meta, target_meta = MetaData(), MetaData()
     source_meta.reflect(source_engine)
     target_meta.reflect(target_engine)
-    order = [
-        "users",
-        "categories",
-        "languages",
-        "pois",
-        "media_assets",
-        "poi_translations",
-        "sessions",
-        "content_releases",
-        "audit_logs",
-    ]
+    order = [name for name in IMPORT_TABLES if name in target_meta.tables]
     counts = {}
     try:
+        unhandled = set(source_meta.tables) - set(order) - {"alembic_version"}
+        if unhandled:
+            raise RuntimeError("SQLite import stopped: unhandled application tables: " + ", ".join(sorted(unhandled)))
         with source_engine.connect() as source, target_engine.begin() as target:
             occupied = any(
                 target.scalar(

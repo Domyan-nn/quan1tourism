@@ -1,0 +1,231 @@
+.tour-manager {
+  min-width: 0;
+}
+.tour-manager .notice.success {
+  color: #31523d;
+}
+.tour-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.tour-toolbar p,
+.tour-hint {
+  color: #536747;
+  font-size: 0.88rem;
+  line-height: 1.8;
+}
+.tour-toolbar p {
+  margin: 0;
+}
+.tour-toolbar .button {
+  flex-shrink: 0;
+}
+.tour-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 2fr);
+  gap: 22px;
+  align-items: start;
+}
+.tour-list,
+.tour-editor {
+  padding: 22px;
+  min-width: 0;
+}
+.tour-list h2,
+.tour-editor h2 {
+  margin: 0 0 16px;
+  font-size: 1.12rem;
+}
+.tour-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tour-list li + li {
+  margin-top: 8px;
+}
+.tour-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #dce5d2;
+  border-radius: 9px;
+  background: white;
+  color: #354e30;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+}
+.tour-list-item.selected {
+  border-color: #526f41;
+  background: #f2f6ec;
+}
+.tour-list-item > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.tour-list-item span {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.tour-list-item strong {
+  overflow-wrap: anywhere;
+}
+.tour-list-item small {
+  color: #536747;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.tour-editor h2 {
+  overflow-wrap: anywhere;
+}
+.tour-editor h3 {
+  font-size: 1rem;
+  margin: 22px 0 8px;
+}
+.tour-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.tour-editor .field-label {
+  font-size: 0.9rem;
+  color: #354e30;
+}
+.tour-editor .input {
+  font-size: 1rem;
+}
+.tour-editor textarea {
+  resize: vertical;
+}
+.tour-editor .notice {
+  font-size: 0.86rem;
+}
+.tour-duration {
+  max-width: 290px;
+}
+.tour-stops {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+  display: grid;
+  gap: 10px;
+}
+.tour-stops li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid #dce5d2;
+  border-radius: 9px;
+}
+.tour-stop-number {
+  flex-shrink: 0;
+  background: #edf3e7;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  color: #354e30;
+}
+.tour-stop-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tour-stop-copy small {
+  font-size: 0.8rem;
+  color: #536747;
+  line-height: 1.6;
+}
+.tour-stop-copy .tour-stop-warning {
+  color: #8c422b;
+}
+.tour-stop-actions {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.tour-stop-actions .icon-button {
+  min-width: 38px;
+  min-height: 38px;
+}
+.tour-stop-actions .icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tour-add-stop {
+  padding: 18px;
+  border-radius: 9px;
+  background: #f6f8f3;
+  border: 1px solid #e2e8da;
+}
+.tour-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.tour-save-actions > span {
+  color: #704614;
+  font-size: 0.85rem;
+}
+.tour-publication {
+  border-top: 1px solid #dce5d2;
+  padding-top: 5px;
+  margin-top: 25px;
+}
+.tour-publication .language-check {
+  align-items: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+.tour-publication input[type="checkbox"] {
+  flex-shrink: 0;
+  margin-top: 7px;
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 1100px) {
+  .tour-layout {
+    grid-template-columns: 1fr;
+  }
+  .tour-list ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+  }
+  .tour-list li + li {
+    margin-top: 0;
+  }
+}
+@media (max-width: 600px) {
+  .tour-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .tour-list,
+  .tour-editor {
+    padding: 16px;
+  }
+  .tour-stops li {
+    flex-wrap: wrap;
+  }
+  .tour-stop-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .tour-editor .notice {
+    flex-wrap: wrap;
+  }
+}

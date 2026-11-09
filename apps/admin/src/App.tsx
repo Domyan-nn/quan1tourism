@@ -21,6 +21,7 @@ import {
   MapPin,
   Menu,
   Plus,
+  Route,
   Search,
   Settings2,
   ShieldCheck,
@@ -45,12 +46,15 @@ import { messages, type UiLocale } from "./i18n";
 import { Editor } from "./Editor";
 import { LanguageManager } from "./Languages";
 import { Statistics } from "./Statistics";
+import { TourManager } from "./Tours";
 import { editorId, useAdminRoute } from "./useAdminRoute";
 
-type View = "overview" | "places" | "categories" | "languages" | "review";
+type View =
+  "overview" | "places" | "tours" | "categories" | "languages" | "review";
 const views: View[] = [
   "overview",
   "places",
+  "tours",
   "categories",
   "languages",
   "review",
@@ -58,6 +62,7 @@ const views: View[] = [
 const nav = [
   { id: "overview", icon: LayoutDashboard },
   { id: "places", icon: MapPin },
+  { id: "tours", icon: Route },
   { id: "categories", icon: Tags },
   { id: "languages", icon: Globe2 },
   { id: "review", icon: FileCheck2 },
@@ -302,6 +307,11 @@ export function App() {
   }, [view, t, routeId, editing]);
   useEffect(() => {
     if (!user) return;
+    if (view === "tours") {
+      setLoading(false);
+      setError("");
+      return;
+    }
     let ignore = false;
     setLoading(true);
     setError("");
@@ -448,11 +458,15 @@ export function App() {
       ? t.today
       : view === "languages"
         ? t.langDesc
-        : view === "categories"
-          ? t.categoryDesc
-          : view === "review"
-            ? t.reviewDesc
-            : t.description;
+        : view === "tours"
+          ? locale === "vi"
+            ? "Kết nối những câu chuyện thành một hành trình tham quan."
+            : "Connect stories into a journey through the city."
+          : view === "categories"
+            ? t.categoryDesc
+            : view === "review"
+              ? t.reviewDesc
+              : t.description;
   const stats = [
     {
       label: t.allPlaces,
@@ -715,15 +729,17 @@ export function App() {
                   <h1>{title}</h1>
                   <p>{subtitle}</p>
                 </div>
-                {view !== "categories" && user.role === "admin" && (
-                  <button
-                    className="button primary"
-                    onClick={() => openEditor("new")}
-                  >
-                    <Plus size={19} />
-                    {t.add}
-                  </button>
-                )}
+                {view !== "categories" &&
+                  view !== "tours" &&
+                  user.role === "admin" && (
+                    <button
+                      className="button primary"
+                      onClick={() => openEditor("new")}
+                    >
+                      <Plus size={19} />
+                      {t.add}
+                    </button>
+                  )}
                 {view === "categories" && (
                   <button
                     className="button primary"
@@ -867,6 +883,13 @@ export function App() {
                   locale={locale}
                   canEdit={user.role === "admin"}
                   onSaved={notify}
+                />
+              )}
+              {view === "tours" && (
+                <TourManager
+                  locale={locale}
+                  canEdit={user.role === "admin"}
+                  navigationGuard={route.guard}
                 />
               )}
               {(view === "places" ||

@@ -29,7 +29,8 @@
     "check:worker": "wrangler deploy --dry-run --outdir .runtime/worker-bundle",
     "test:e2e": "playwright test",
     "test:narration": "node --experimental-strip-types --test tests/narration-logic.test.mjs tests/narration-review.test.mjs",
-    "test:categories": "node --experimental-strip-types --test tests/category-label.test.mjs"
+    "test:categories": "node --experimental-strip-types --test tests/category-label.test.mjs",
+    "test:tours": "node --experimental-strip-types --test tests/tour-progress.test.mjs"
   },
   "engines": {
     "node": ">=22.22.0"

@@ -10,6 +10,7 @@ import { Account } from "./src/Account";
 import { engagement, imageUrl, request, restoreUser } from "./src/api";
 import { Narrator, type PlaybackState } from "./src/narrator";
 import { useGps } from "./src/useGps";
+import { Tours } from "./src/Tours";
 
 function Button({children, onPress, active = false, disabled = false}: {
   children: string; onPress: () => void; active?: boolean; disabled?: boolean;
@@ -34,6 +35,7 @@ function Visitor() {
   const authRevision = useRef(0);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [section, setSection] = useState<"places" | "tours">("places");
   const [view, setView] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState(false);
@@ -54,7 +56,7 @@ function Visitor() {
     setSelectedId(poi.id); setDetail(false); setView("map");
     void engagement(poi.id, "view");
     play(poi);
-  }, () => { void narrator.stop().catch(() => {}); });
+  }, () => { void narrator.stop().catch(() => {}); }, section === "tours");
 
   useEffect(() => {
     let cancelled = false;
@@ -98,12 +100,13 @@ function Visitor() {
   }, [locale, retry]);
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (section === "tours") return false;
       if (!detail && !selectedId) return false;
       back();
       return true;
     });
     return () => subscription.remove();
-  }, [detail, selectedId]);
+  }, [detail, selectedId, section]);
   function changeUi() {
     const next = vi ? "en" : "vi";
     setUiLocale(next); void SecureStore.setItemAsync("quan1.ui", next).catch(() => {});
@@ -128,6 +131,12 @@ function Visitor() {
     void narrator.stop().catch(() => {});
     if (detail) restoreScroll.current = listScroll.current;
     setDetail(false); setSelectedId(null);
+  }
+  function changeSection(next: "places" | "tours") {
+    void narrator.stop().catch(() => {});
+    setSection(next);
+    setDetail(false); setSelectedId(null);
+    scroll.current?.scrollTo({y: 0, animated: false});
   }
   const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLocaleLowerCase().trim().replace(/\s+/g, " ");
   const filtered = places.filter(p => (!category || p.category_id === category) &&
@@ -177,7 +186,7 @@ function Visitor() {
   }
   return <SafeAreaView style={s.screen}>
     <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" scrollEventThrottle={16}
-      onScroll={event => { if (!detail) listScroll.current = event.nativeEvent.contentOffset.y; }}
+      onScroll={event => { if (section === "places" && !detail) listScroll.current = event.nativeEvent.contentOffset.y; }}
       onContentSizeChange={() => {
         if (restoreScroll.current !== null) {
           scroll.current?.scrollTo({y: restoreScroll.current, animated: false});
@@ -193,7 +202,13 @@ function Visitor() {
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.languageRow}>
         {languages.map(l => <Button key={l.code} active={l.code === locale} onPress={() => changeNarration(l.code)}>{`${l.code.toUpperCase()} ${l.native_name}`}</Button>)}
       </ScrollView>
-      {loading ? <View style={s.empty}><ActivityIndicator color="#31523d" size="large"/><Text style={s.body}>{vi ? "Đang tải những câu chuyện…" : "Loading stories…"}</Text></View> :
+      <View style={s.row}>
+        <Button active={section === "places"} onPress={() => changeSection("places")}>{vi ? "Địa điểm" : "Places"}</Button>
+        <Button active={section === "tours"} onPress={() => changeSection("tours")}>{vi ? "Tuyến tham quan" : "Tours"}</Button>
+      </View>
+      {section === "tours" ? <Tours vi={vi} locale={locale} languages={languages} narrator={narrator} playback={playback}
+        onExit={() => changeSection("places")} onNavigate={() => scroll.current?.scrollTo({y: 0, animated: false})}/> :
+        loading ? <View style={s.empty}><ActivityIndicator color="#31523d" size="large"/><Text style={s.body}>{vi ? "Đang tải những câu chuyện…" : "Loading stories…"}</Text></View> :
         error ? <View style={s.notice}><Text accessibilityRole="alert" style={s.body}>{vi ? "Chưa tải được nội dung. Kiểm tra kết nối mạng rồi thử lại." : "Could not load stories. Check your connection and retry."}</Text><Button onPress={() => setRetry(n => n + 1)}>{vi ? "Thử lại" : "Retry"}</Button></View> :
         detail && selected ? <>
           <Button onPress={back}>{vi ? "← Tất cả địa điểm" : "← All places"}</Button>

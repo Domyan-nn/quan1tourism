@@ -195,6 +195,48 @@ class Release(Base):
     __table_args__ = (UniqueConstraint("poi_id", "revision", name="unique_release_revision"),)
 
 
+class Tour(Base):
+    __tablename__ = "tours"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(180))
+    description: Mapped[str] = mapped_column(Text, default="")
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=60)
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    stop_rows: Mapped[list["TourStop"]] = relationship(
+        cascade="all, delete-orphan", order_by="TourStop.position", lazy="selectin"
+    )
+    __mapper_args__ = {"version_id_col": revision, "version_id_generator": False}
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','published','archived')", name="valid_tour_status"),
+        CheckConstraint("duration_minutes BETWEEN 5 AND 1440", name="valid_tour_duration"),
+        CheckConstraint("revision >= 1", name="valid_tour_revision"),
+    )
+
+
+class TourStop(Base):
+    __tablename__ = "tour_stops"
+    tour_id: Mapped[str] = mapped_column(ForeignKey("tours.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id"), index=True)
+    __table_args__ = (
+        UniqueConstraint("tour_id", "poi_id", name="unique_tour_poi"),
+        CheckConstraint("position BETWEEN 0 AND 29", name="valid_tour_position"),
+    )
+
+
+class TourRelease(Base):
+    __tablename__ = "tour_releases"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    tour_id: Mapped[str] = mapped_column(ForeignKey("tours.id"), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (UniqueConstraint("tour_id", "revision", name="unique_tour_release_revision"),)
+
+
 class Audit(Base):
     __tablename__ = "audit_logs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

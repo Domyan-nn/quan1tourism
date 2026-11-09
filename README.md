@@ -1,6 +1,8 @@
 # Saigon Stories · Quận 1 Tourism
 
-Thống kê lượt truy cập website từ DB tới admin, quy tắc đếm theo phiên và migration `0011`: [hướng dẫn](docs/SITE-STATISTICS.md).
+Tour pilot ngày 09/11/2026: quản lý tuyến, sắp xếp điểm dừng, công bố phiên bản cố định và bắt đầu/tiếp tục/hoàn tất trên Web/Mobile; tiến độ lưu trên thiết bị, không cần tài khoản. Xem [hướng dẫn tour, kết quả kiểm tra và checklist thiết bị](docs/TOUR-PILOT.md). Migration mới là `0013`, worker protocol giữ `3`; chưa triển khai hoặc migrate database nghiệp vụ trong đợt này.
+
+Thống kê lượt truy cập website và phiên đang hoạt động từ DB tới admin, quy tắc đếm theo phiên và migrations `0011`–`0012`: [hướng dẫn](docs/SITE-STATISTICS.md).
 
 Bàn giao hoàn thiện ngày 25/10/2026: [kết quả, bảng audit, kiểm thử, ảnh trước/sau, hướng dẫn Windows và các bước staging còn thiếu](docs/HANDOVER-2026-10-25.md).
 
@@ -109,6 +111,9 @@ Khi cập nhật từ bản cũ, dừng backend, sao lưu DB và chạy `uv run 
 5. **Kiểm tra & công bố:** chọn Nháp / Công bố / Ẩn rồi bấm **Lưu thay đổi**. Công bố yêu cầu đủ các bản dịch bắt buộc và các bản dịch tùy chọn đã bắt đầu nhập; không cần tệp audio.
 6. **Vị trí:** mở **Chỉnh sửa nâng cao**, tìm địa chỉ, nhấp bản đồ, kéo ghim hoặc nhập tọa độ. Khôi phục dùng lần lưu gần nhất; Hủy bỏ thay đổi chưa lưu. Chuyển bước/chọn ảnh không tự lưu.
 7. **Du khách:** đổi Danh sách/Bản đồ, chọn ghim để xem và nghe ngay trên bản đồ, hoặc mở trang chi tiết. Danh sách xếp theo lượt xem giảm dần; số lượt chỉ admin được xem.
+8. **Tuyến tham quan:** chọn **Tuyến tham quan**, thêm tên/giới thiệu/thời lượng, chọn và sắp xếp điểm dừng rồi **Lưu bản nháp tuyến**. Công bố cần ít nhất hai địa điểm đang công khai có tọa độ và nội dung ở các ngôn ngữ bắt buộc; xác nhận đã kiểm tra tuyến trước khi công bố. Sửa nháp giữ bản công khai cũ; ẩn tuyến gỡ khỏi trang du khách. Editor/reviewer chỉ xem tuyến.
+
+Du khách chọn **Tuyến tham quan** trên Web hoặc Mobile để bắt đầu, tiếp tục và đánh dấu hoàn thành từng điểm. Tuyến giữ phiên bản bài đã công bố ở thời điểm phát hành; xuất bản lại bài POI không tự thay bài trong tuyến. Nếu một điểm bị ẩn, tuyến ngừng được trả về qua API công khai. Tiến độ gắn với phiên bản tuyến; phiên bản mới cần bắt đầu lại. Nội dung vẫn cần mạng để tải; lưu tiến độ chưa phải gói offline.
 
 Chỉ admin được thay đổi địa điểm, ảnh và trạng thái; editor/reviewer có thể đọc và xem trước. Backend kiểm tra quyền cho mọi thao tác. Lưu Nháp giữ bản công khai cũ nếu có; Ẩn gỡ công khai, giữ lịch sử và thống kê. Nhân sự xem/nghe thử không tăng lượt. Khi phát hành có thẩm quyền, chạy migration `0009` một lần qua release owner trước backend mới; không chạy lệnh local vào production. Xem [bản đồ và thống kê](docs/MAPS-STATISTICS.md).
 
@@ -130,6 +135,7 @@ Trong **Ngôn ngữ & thuyết minh**, quản trị viên thêm/sửa mã ngôn 
 ```powershell
 # Từ thư mục gốc
 npm run typecheck
+npm run test:tours
 npm run test:edge
 npm run check:worker
 npm run build:site
@@ -156,4 +162,4 @@ Xem [báo cáo kiểm thử](docs/TEST-REPORT.md), [kiến trúc/API](docs/ARCHI
 
 ## Giới hạn hiện tại
 
-Luồng nội dung Giai đoạn 1 có backend thật và đã khởi tạo PostgreSQL 18 local. Đã bổ sung mã Expo/mobile, thẻ QR tùy cấu hình và GPS foreground; chưa nghiệm thu trên thiết bị thật. Chưa triển khai tour, PWA/offline, đồng bộ tiến độ, worker Celery/Redis, S3 và quản trị tài khoản. PostGIS chỉ được thêm khi máy chủ có extension; nhánh PostGIS chưa kiểm thử trên máy này. AI có thể bỏ sót hoặc suy diễn sai nên chỉ tạo bản nháp để duyệt. Thông tin triển khai xem hướng dẫn cloud ở đầu tài liệu.
+Luồng nội dung có backend thật; các báo cáo trước ghi nhận PostgreSQL 18 local. Mã hiện có Expo SDK 58, thẻ QR tùy cấu hình, GPS foreground, thống kê theo phiên và tour pilot; trạng thái kiểm chứng đợt tour nằm tại [TOUR-PILOT.md](docs/TOUR-PILOT.md). Chưa nghiệm thu GPS/TTS/tour trên thiết bị thật hoặc nội dung du lịch thực địa. Chưa có PWA/gói offline, đồng bộ tiến độ giữa thiết bị, GPS/âm thanh nền, worker Celery/Redis, S3 và giao diện quản trị tài khoản. PostGIS chỉ được thêm khi máy chủ có extension; nhánh PostGIS cần kiểm chứng riêng. AI có thể bỏ sót hoặc suy diễn sai nên chỉ tạo bản nháp để duyệt; báo cáo dịch hiện có chưa chứng minh model đạt chất lượng. Chưa triển khai thay đổi tour hoặc chạy migration `0013` vào database nghiệp vụ trong đợt này; trạng thái cloud thực tế phải được đối chiếu theo runbook.

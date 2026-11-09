@@ -49,6 +49,7 @@ jobs:
       - run: npm run test:tooling
       - run: node --experimental-strip-types --test tests/expo-link.test.mjs
       - run: npm run test:categories
+      - run: npm run test:tours
       - run: node --test tests/release-bundle.test.mjs
       - run: npm run check:worker
       - run: node --test tests/cloudflare-worker.test.mjs

@@ -160,3 +160,44 @@ export interface SiteStatistics {
   timezone: string;
   daily: { date: string; visits: number }[];
 }
+
+// Public releases omit staff notes, statistics and draft review metadata.
+export type PublicPoi = Omit<
+  Poi, "view_count" | "listen_count" | "narration_meta" | "narration_review" | "note"
+>;
+export interface AdminTour {
+  id: string;
+  name: string;
+  description: string;
+  duration_minutes: number;
+  status: "draft" | "published" | "archived";
+  revision: number;
+  updated_at: string;
+  stops: string[];
+  has_published: boolean;
+}
+export interface TourSummary {
+  id: string;
+  release_id: string;
+  revision: number;
+  name: string;
+  description: string;
+  duration_minutes: number;
+  stop_count: number;
+  created_at: string;
+}
+export interface PublicTour extends TourSummary {
+  stops: { position: number; poi_release_id: string; poi: PublicPoi }[];
+}
+export interface TourProgress {
+  version: 1;
+  tour_id: string;
+  release_id: string;
+  current_index: number;
+  completed_stop_ids: string[];
+  status: "in_progress" | "completed";
+  updated_at: number;
+}
+export {
+  tourProgressKey, createTourProgress, parseTourProgress, selectTourStop, completeTourStop,
+} from "./tour-progress.ts";

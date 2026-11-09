@@ -30,6 +30,7 @@ import { expoGoUrl } from "./expo-link";
 import { useVisitorNavigation } from "./navigation";
 import { normalizeSearch } from "./search";
 import { useSitePresence } from "./useSitePresence";
+import { Tours } from "./Tours";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
@@ -39,12 +40,19 @@ declare const __EXPO_QR_ENABLED__: string;
 declare const __EXPO_GO_URL__: string;
 const mobileAppUrl = expoGoUrl(__EXPO_QR_ENABLED__, __EXPO_GO_URL__);
 
+function preference(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function savePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Preferences can remain in memory. */ }
+}
+
 function Visitor() {
   const [uiLocale, setUiLocale] = useState(() =>
-    localStorage.getItem("visitor-ui-locale") === "en" ? "en" : "vi",
+    preference("visitor-ui-locale") === "en" ? "en" : "vi",
   );
   const [locale, setLocale] = useState<Locale>(
-    () => localStorage.getItem("visitor-locale") || "vi",
+    () => preference("visitor-locale") || "vi",
   );
   const [languages, setLanguages] = useState<Language[]>([]);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
@@ -86,11 +94,11 @@ function Visitor() {
   }, [retry]);
   useEffect(() => {
     if (!language) return;
-    localStorage.setItem("visitor-locale", locale);
+    savePreference("visitor-locale", locale);
   }, [locale, language?.code]);
   useEffect(() => {
     document.documentElement.lang = uiLocale;
-    localStorage.setItem("visitor-ui-locale", uiLocale);
+    savePreference("visitor-ui-locale", uiLocale);
   }, [uiLocale]);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -184,6 +192,16 @@ function Visitor() {
         </div>
       </header>
       <main>
+        <nav className="visitor-sections" aria-label={vi ? "Khám phá" : "Explore"}>
+          <button className="button secondary" aria-current={navigation.section === "places" ? "page" : undefined}
+            onClick={() => { if (navigation.section !== "places") navigation.showPlaces(); }}>
+            {vi ? "Địa điểm" : "Places"}
+          </button>
+          <button className="button secondary" aria-current={navigation.section === "tours" ? "page" : undefined}
+            onClick={() => { if (navigation.section !== "tours") navigation.showTours(); }}>
+            {vi ? "Tuyến tham quan" : "Tours"}
+          </button>
+        </nav>
         {!online && (
           <p className="notice">
             {vi
@@ -191,7 +209,11 @@ function Visitor() {
               : "You are offline. This version needs a connection to load content."}
           </p>
         )}
-        {languageError ? (
+        {navigation.section === "tours" ? (
+          <Tours key={navigation.tour || "tour-list"} tourId={navigation.tour} locale={locale}
+            uiLocale={uiLocale} languages={languages} onOpen={navigation.openTour} onBack={navigation.backTour}
+            onReady={navigation.onToursReady} />
+        ) : languageError ? (
           <div className="empty">
             <p role="alert">{uiMessage(languageError, vi ? "vi" : "en")}</p>
             <button className="button" onClick={() => setRetry((n) => n + 1)}>

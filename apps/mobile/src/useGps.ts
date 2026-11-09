@@ -4,7 +4,7 @@ import * as Location from "expo-location";
 import type { Poi } from "@quan1/contracts";
 import { Geofence, GPS, type Fix } from "../../../packages/contracts/src/geofencing.ts";
 
-export function useGps(places: Poi[], locale: string, busy: () => boolean, onAuto: (poi: Poi) => void, stopAudio: () => void) {
+export function useGps(places: Poi[], locale: string, busy: () => boolean, onAuto: (poi: Poi) => void, stopAudio: () => void, suspended = false) {
   const [enabled, setEnabled] = useState(false);
   const [fix, setFix] = useState<Fix | null>(null);
   const [status, setStatus] = useState("idle");
@@ -13,8 +13,8 @@ export function useGps(places: Poi[], locale: string, busy: () => boolean, onAut
   const generation = useRef(0);
   const permissionGeneration = useRef(0);
   const fence = useRef(new Geofence());
-  const latest = useRef({ places, locale, busy, onAuto, stopAudio });
-  latest.current = { places, locale, busy, onAuto, stopAudio };
+  const latest = useRef({ places, locale, busy, onAuto, stopAudio, suspended });
+  latest.current = { places, locale, busy, onAuto, stopAudio, suspended };
   const clear = () => {
     generation.current++;
     watch.current?.remove();
@@ -39,6 +39,11 @@ export function useGps(places: Poi[], locale: string, busy: () => boolean, onAut
   useEffect(() => { fence.current.reset(); }, [locale]);
   useEffect(() => {
     clear();
+    if (suspended) {
+      setFix(null);
+      setStatus("suspended");
+      return;
+    }
     if (!enabled || !active) return;
     const token = generation.current;
     setStatus("locating");
@@ -51,8 +56,9 @@ export function useGps(places: Poi[], locale: string, busy: () => boolean, onAut
         latitude: location.coords.latitude, longitude: location.coords.longitude,
         accuracy: location.coords.accuracy ?? Infinity, timestamp: location.timestamp,
       };
-      setFix(point);
       const current = latest.current;
+      if (current.suspended) return;
+      setFix(point);
       const now = Date.now(), playing = current.busy();
       const id = fence.current.offer(point, current.places, current.locale, now, playing);
       setStatus(id ? "ready" : fence.current.diagnose(point, current.places, current.locale, now, playing));
@@ -77,7 +83,7 @@ export function useGps(places: Poi[], locale: string, busy: () => boolean, onAut
       return current;
     }), 1500);
     return () => { clear(); clearTimeout(timeout); clearInterval(timer); };
-  }, [enabled, active]);
+  }, [enabled, active, suspended]);
   async function toggle() {
     if (enabled) {
       permissionGeneration.current++;

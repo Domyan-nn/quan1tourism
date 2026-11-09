@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from .auth import passwords
 from .db import SessionLocal
-from .models import Audit, Category, Poi, User, now
+from .models import Audit, Category, Poi, Tour, TourStop, User, now
 
 DEMO_PASSWORD = "Quan1Demo!2026"  # Public local demo credential, not a production secret.
 PLACES = [
@@ -38,6 +38,27 @@ PLACES = [
     ("Bến Bạch Đằng", "Bach Dang Wharf", "Đường Tôn Đức Thắng", "nature", 10.7745, 106.7070),
     ("Bảo tàng Lịch sử", "History Museum", "02 Nguyễn Bỉnh Khiêm", "heritage", 10.7890, 106.7047),
 ]
+
+DEMO_TOURS = (
+    (
+        "demo-tour-heritage",
+        "Tuyến di sản trung tâm · mẫu",
+        "Tuyến mẫu qua Dinh Độc Lập, Nhà thờ Đức Bà và Bưu điện Trung tâm. "
+        "Thời lượng 45 phút chỉ là dự kiến minh họa; cần xác minh đường đi, "
+        "điều kiện tham quan và nội dung từng điểm trước khi công bố.",
+        45,
+        ("demo-01", "demo-02", "demo-03"),
+    ),
+    (
+        "demo-tour-riverside",
+        "Tuyến từ Nhà hát đến bến sông · mẫu",
+        "Tuyến mẫu qua Nhà hát Thành phố, Phố đi bộ Nguyễn Huệ và Bến Bạch Đằng. "
+        "Thời lượng 60 phút chỉ là dự kiến minh họa; cần xác minh đường đi, "
+        "điều kiện tham quan và nội dung từng điểm trước khi công bố.",
+        60,
+        ("demo-05", "demo-06", "demo-11"),
+    ),
+)
 
 
 def seed():
@@ -98,8 +119,21 @@ def seed():
                     detail="Nội dung minh họa, cần xác minh trước khi xuất bản.",
                 )
             )
+        for tour_id, name, description, duration, stops in DEMO_TOURS:
+            if db.get(Tour, tour_id):
+                continue
+            db.add(Tour(
+                id=tour_id, name=name, description=description, duration_minutes=duration,
+                status="draft", revision=1,
+                stop_rows=[TourStop(position=position, poi_id=poi_id) for position, poi_id in enumerate(stops)],
+            ))
+            db.add(Audit(
+                actor="Dữ liệu mẫu", action="tour_create",
+                detail=f"Tuyến mẫu {tour_id}; cần xác minh lộ trình, thời lượng và nội dung trước khi công bố.",
+            ))
         db.commit()
-    print("Demo seed ready: 12 draft places. Existing data preserved. See README for local demo accounts.")
+    print("Demo seed ready: 12 draft places and 2 draft tours. Existing data preserved. "
+          "See README for local demo accounts.")
 
 
 if __name__ == "__main__":

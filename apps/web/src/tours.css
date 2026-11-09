@@ -1,0 +1,32 @@
+.visitor-sections { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 22px; }
+.visitor-sections .button[aria-current="page"] { background: #31523d; color: #fff; border-color: #31523d; }
+.tours { min-width: 0; overflow-wrap: anywhere; }
+.tours > h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.35; margin: 15px 0; }
+.tours > .eyebrow { display: block; margin-top: 24px; }
+.tours > p { line-height: 1.8; max-width: 760px; }
+.tour-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 28px; }
+.tour-card { border: 1px solid #dce5d2; border-radius: 16px; padding: 25px; background: #fff; overflow-wrap: anywhere; }
+.tour-card h2 { font-size: 1.35rem; }
+.tour-card p { line-height: 1.8; white-space: pre-wrap; }
+.tour-meta { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; color: #526943; }
+.tour-device-note { font-size: .85rem; color: #526943; }
+.tour-preview { padding-left: 26px; margin: 24px 0; }
+.tour-preview li { padding: 10px; }
+.tour-preview span { display: block; margin-top: 6px; color: #526943; }
+.tour-journey { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 28px; margin-top: 28px; }
+.tour-stop-nav { align-self: start; border: 1px solid #dce5d2; border-radius: 12px; padding: 16px; background: #fff; }
+.tour-stop-nav ol { list-style: none; padding: 0; margin: 0; }
+.tour-stop-nav button { width: 100%; display: flex; gap: 8px; justify-content: space-between; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 12px 8px; color: inherit; }
+.tour-stop-nav button svg { flex-shrink: 0; }
+.tour-stop-nav button[aria-current="step"] { background: #e5eedb; font-weight: 600; }
+.tour-stop { min-width: 0; overflow-wrap: anywhere; }
+.tour-stop h2 { line-height: 1.5; }
+.tour-stop .narration { color: #526943; }
+.tour-stop-image { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: 12px; margin: 18px 0; }
+.tour-stop > .button { margin: 12px 10px 0 0; }
+.tour-finished { margin-top: 28px; padding: 35px 22px; border-radius: 16px; background: #e5eedb; text-align: center; }
+@media (max-width: 760px) {
+  .tour-grid, .tour-journey { grid-template-columns: minmax(0, 1fr); }
+  .tour-stop-nav ol { max-height: 210px; overflow: auto; }
+  .tour-stop > .button { display: flex; width: 100%; justify-content: center; }
+}
