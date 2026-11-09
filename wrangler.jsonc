@@ -1,10 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "quan1tourism",
-  "main": "cloudflare/worker.ts",
+  "main": "services/edge/src/worker.ts",
   "compatibility_date": "2026-10-23",
   "workers_dev": true,
-  "build": { "command": "node scripts/build-site.mjs --cloudflare" },
+  "build": { "command": "node scripts/build/build-site.mjs --cloudflare" },
   "assets": {
     "directory": "./apps/web/dist",
     "binding": "ASSETS",

@@ -2,11 +2,11 @@
 
 Các trạng thái: **chưa làm**, **đang làm**, **đã làm chưa kiểm thử**, **đã kiểm thử**, **bị chặn**.
 
-Cập nhật ngày 09/11/2026. Trong đợt tour đã chạy toàn bộ backend SQLite (286 đạt, 11 bỏ qua dành cho PostgreSQL), PostgreSQL 18.6 tạm (297 đạt), 55 Node tests và 112 E2E desktop/Pixel 7 mô phỏng. Kết quả, phạm vi Mobile và checklist thực địa nằm tại [TOUR-PILOT](docs/TOUR-PILOT.md). Các báo cáo [TEST-REPORT](docs/TEST-REPORT.md), [bàn giao 25/10](docs/HANDOVER-2026-10-25.md), [GPS/TTS](docs/NARRATION-VERIFICATION.md) và [Expo SDK 58](docs/MOBILE-SDK58.md) giữ bằng chứng lịch sử theo ngày. Chưa migrate database nghiệp vụ hoặc triển khai thay đổi tour trong đợt này.
+Cập nhật ngày 09/11/2026. Trong đợt tour đã chạy toàn bộ backend SQLite (286 đạt, 11 bỏ qua dành cho PostgreSQL), PostgreSQL 18.6 tạm (297 đạt), 55 Node tests và 112 E2E desktop/Pixel 7 mô phỏng. Kết quả, phạm vi Mobile và checklist thực địa nằm tại [TOUR-PILOT](./docs/guides/TOUR-PILOT.md). Các báo cáo [TEST-REPORT](./docs/reports/TEST-REPORT.md), [bàn giao 25/10](./docs/reports/HANDOVER-2026-10-25.md), [GPS/TTS](./docs/reports/NARRATION-VERIFICATION.md) và [Expo SDK 58](./docs/guides/MOBILE-SDK58.md) giữ bằng chứng lịch sử theo ngày. Chưa migrate database nghiệp vụ hoặc triển khai thay đổi tour trong đợt này.
 
 | Mục | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| Giai đoạn 0: kiểm tra repo và runtime | đã kiểm thử | Repo ban đầu trống, ghi tại docs/ARCHITECTURE.md |
+| Giai đoạn 0: kiểm tra repo và runtime | đã kiểm thử | Repo ban đầu trống, ghi tại docs/architecture/ARCHITECTURE.md |
 | Admin tiếng Việt/Anh, responsive, chữ lớn | đã kiểm thử | Desktop/Pixel 7 mô phỏng, lưu lựa chọn sau reload |
 | Danh sách, tìm kiếm không dấu, bộ lọc, phân trang | đã kiểm thử | Backend + thao tác tìm kiếm/empty/filter trên trình duyệt |
 | Tạo/sửa địa điểm, bản dịch văn bản, upload ảnh | đã kiểm thử | Backend và luồng duyệt/xuất bản trên trình duyệt |

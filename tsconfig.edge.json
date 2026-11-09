@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2022", "WebWorker"], "types": [] },
-  "include": ["cloudflare/**/*.ts", "functions/**/*.ts"]
+  "include": ["services/edge/src/**/*.ts", "functions/**/*.ts"]
 }

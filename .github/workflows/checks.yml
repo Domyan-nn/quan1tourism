@@ -43,18 +43,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: node --test tests/cloudflare-map-tiles.test.mjs tests/cloudflare-proxy.test.mjs
+      - run: node --test tests/unit/cloudflare-map-tiles.test.mjs tests/unit/cloudflare-proxy.test.mjs
       - run: npm run test:narration
       - run: npm run test:mobile
       - run: npm run test:tooling
-      - run: node --experimental-strip-types --test tests/expo-link.test.mjs
+      - run: node --experimental-strip-types --test tests/unit/expo-link.test.mjs
       - run: npm run test:categories
       - run: npm run test:tours
-      - run: node --test tests/release-bundle.test.mjs
+      - run: node --test tests/unit/release-bundle.test.mjs
       - run: npm run check:worker
-      - run: node --test tests/cloudflare-worker.test.mjs
-      - run: node scripts/release-bundle.mjs pack
-      - run: node scripts/release-bundle.mjs verify
+      - run: node --test tests/unit/cloudflare-worker.test.mjs
+      - run: node scripts/release/release-bundle.mjs pack
+      - run: node scripts/release/release-bundle.mjs verify
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-${{ github.sha }}
@@ -115,7 +115,7 @@ jobs:
         with:
           name: candidate-${{ github.sha }}
           path: .runtime/release
-      - run: node scripts/release-bundle.mjs verify
+      - run: node scripts/release/release-bundle.mjs verify
         env:
           RELEASE_SHA: ${{ github.sha }}
       - run: mkdir -p apps/web/dist && cp -a .runtime/release/site/. apps/web/dist/
@@ -152,7 +152,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8011/api/v1/health/ready >/dev/null; then break; fi
             sleep 2
           done
-          python scripts/smoke.py --origin http://127.0.0.1:8011 --release ${{ github.sha }} --no-tiles --allow-empty
+          python scripts/checks/smoke.py --origin http://127.0.0.1:8011 --release ${{ github.sha }} --no-tiles --allow-empty
           docker run --rm -e QUAN1_IGNORE_LOCAL_ENV=1 -e DATABASE_URL=sqlite:// -e APP_ENV=test \
             quan1-ci:${{ github.sha }} python -c 'import importlib.metadata as m; import tomllib; lock=tomllib.load(open("uv.lock","rb")); expected={p["name"]:p["version"] for p in lock["package"]}; installed=list(m.distributions()); assert all(expected[d.metadata["Name"].lower().replace("_","-")]==d.version for d in installed); assert "pytest" not in {d.metadata["Name"].lower() for d in installed}; print("Installed production packages match uv.lock")'
       - if: always()

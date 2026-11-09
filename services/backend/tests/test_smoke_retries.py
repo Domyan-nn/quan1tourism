@@ -9,7 +9,7 @@ from urllib.error import URLError
 import pytest
 
 
-spec = importlib.util.spec_from_file_location("release_smoke", Path(__file__).parents[3] / "scripts/smoke.py")
+spec = importlib.util.spec_from_file_location("release_smoke", Path(__file__).parents[3] / "scripts/checks/smoke.py")
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 RELEASE = "a" * 40

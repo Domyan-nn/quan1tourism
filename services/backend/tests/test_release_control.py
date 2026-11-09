@@ -9,7 +9,7 @@ import pytest
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, Path(__file__).parents[3] / "scripts" / (name + ".py"))
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).parents[3] / "scripts" / "release" / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
@@ -150,7 +150,7 @@ def complete_settings():
 def test_empty_environment_reports_all_missing_names_before_dependency_install(tmp_path):
     environment = {key: value for key, value in os.environ.items() if key not in (*preflight.VARIABLES, *preflight.SECRETS)}
     environment['RELEASE_ENVIRONMENT'] = 'staging'
-    script = Path(__file__).parents[3] / 'scripts/release_preflight.py'
+    script = Path(__file__).parents[3] / 'scripts/release/release_preflight.py'
     # -S disables site-packages: this must work before uv installs SQLAlchemy.
     result = subprocess.run([sys.executable, '-S', str(script), '--configuration-only'], cwd=tmp_path,
                             env=environment, capture_output=True, text=True, timeout=15)

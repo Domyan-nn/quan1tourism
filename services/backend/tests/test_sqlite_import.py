@@ -13,7 +13,7 @@ from app.models import now
 
 
 def importer():
-    path = Path(__file__).parents[3] / "scripts" / "setup_postgresql.py"
+    path = Path(__file__).parents[3] / "scripts" / "database" / "setup_postgresql.py"
     spec = importlib.util.spec_from_file_location("tour_sqlite_import", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

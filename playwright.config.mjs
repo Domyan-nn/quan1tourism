@@ -37,7 +37,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `"${python}" scripts/e2e_backend.py`,
+      command: `"${python}" scripts/testing/e2e_backend.py`,
       env: { RELEASE_SHA: release },
       url: "http://127.0.0.1:8010/api/v1/health/ready",
       reuseExistingServer: false,
@@ -46,12 +46,12 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: "node scripts/serve-built.mjs --admin --port 5183",
+      command: "node scripts/testing/serve-built.mjs --admin --port 5183",
       url: "http://127.0.0.1:5183",
       reuseExistingServer: false,
     },
     {
-      command: "node scripts/serve-built.mjs --port 5184",
+      command: "node scripts/testing/serve-built.mjs --port 5184",
       url: "http://127.0.0.1:5184",
       reuseExistingServer: false,
     },

@@ -32,7 +32,7 @@ jobs:
           run-id: ${{ inputs.staging_run_id }}
           github-token: ${{ github.token }}
       - id: gate
-        run: python scripts/release_control.py gate-staging --run-id "$STAGING_RUN_ID"
+        run: python scripts/release/release_control.py gate-staging --run-id "$STAGING_RUN_ID"
         env:
           GH_TOKEN: ${{ github.token }}
           STAGING_RUN_ID: ${{ inputs.staging_run_id }}

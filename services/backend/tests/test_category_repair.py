@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, text
 
 
 def load_repair():
-    path = Path(__file__).resolve().parents[3] / "scripts" / "repair_categories.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "database" / "repair_categories.py"
     spec = importlib.util.spec_from_file_location("repair_categories", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -14,7 +14,7 @@ def load_repair():
 
 
 def test_category_repair_dry_run_atomic_failure_and_verified_apply(tmp_path):
-    path = Path(__file__).resolve().parents[3] / "scripts" / "repair_categories.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "database" / "repair_categories.py"
     spec = importlib.util.spec_from_file_location("repair_categories", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

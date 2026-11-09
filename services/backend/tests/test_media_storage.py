@@ -268,7 +268,7 @@ def test_storage_encoding_legacy_auth_and_redirect_guards(remote, monkeypatch):
 
 
 def recovery_module():
-    path = Path(__file__).parents[3] / 'scripts/link_supabase_media.py'
+    path = Path(__file__).parents[3] / 'scripts/database/link_supabase_media.py'
     spec = importlib.util.spec_from_file_location('media_recovery_test', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -343,7 +343,7 @@ def test_media_inventory_collector_is_read_only_and_keeps_source_hashes(env):
     client, factory, _ = env
     login(client, 'admin')
     poi = upload(client, create(client))
-    path = Path(__file__).parents[3] / 'scripts/audit_media_storage.py'
+    path = Path(__file__).parents[3] / 'scripts/checks/audit_media_storage.py'
     spec = importlib.util.spec_from_file_location('media_inventory_test', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

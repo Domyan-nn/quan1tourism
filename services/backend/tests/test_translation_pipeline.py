@@ -175,7 +175,7 @@ def test_worker_preserves_codes_and_uses_validator(monkeypatch):
 
 
 def test_audit_snapshot_is_read_only_and_does_not_equate_jobs_with_publications(env):
-    path = Path(__file__).parents[3] / 'scripts/audit_ai_translations.py'
+    path = Path(__file__).parents[3] / 'scripts/ai/audit_ai_translations.py'
     spec = importlib.util.spec_from_file_location('translation_audit', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -248,7 +248,7 @@ def test_audit_database_collector_uses_verified_read_only_transaction(env):
     client, factory, _ = env
     poi, _ = setup_poi(client)
     queue(client, poi)
-    path = Path(__file__).parents[3] / 'scripts/audit_ai_translations.py'
+    path = Path(__file__).parents[3] / 'scripts/ai/audit_ai_translations.py'
     spec = importlib.util.spec_from_file_location('collector_audit', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

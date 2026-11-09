@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("ollama_worker", Path(__file__).parents[3] / "scripts/ollama_worker.py")
+spec = importlib.util.spec_from_file_location("ollama_worker", Path(__file__).parents[3] / "scripts/ai/ollama_worker.py")
 worker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(worker)
 

@@ -1,7 +1,7 @@
 """Bilingual category labels; preserve all legacy names, IDs and relationships.
 
 Legacy language cannot be inferred safely. Verified conversions are a separate
-opt-in operation through scripts/repair_categories.py on a local restore.
+opt-in operation through scripts/database/repair_categories.py on a local restore.
 """
 
 from alembic import op
