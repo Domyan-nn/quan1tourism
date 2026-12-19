@@ -2,14 +2,24 @@ import type { PublicTour, TourProgress } from "./index.ts";
 
 type Route = Pick<PublicTour, "id" | "release_id" | "stops">;
 
+const RUN_ID = /^[a-f0-9]{32}$/;
+
 export function tourProgressKey(tourId: string): string {
   return `quan1.tour-progress.${encodeURIComponent(tourId)}`;
 }
 
-export function createTourProgress(tour: Route, now = Date.now()): TourProgress {
+// A run identifies one attempt at a tour for idempotent journey measurement.
+// Callers pass platform randomness; contracts stay free of platform APIs.
+export function createRunId(randomBytes: Uint8Array): string {
+  if (randomBytes.length < 16) throw new Error("A run id needs 16 random bytes.");
+  return Array.from(randomBytes.slice(0, 16), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function createTourProgress(tour: Route, now = Date.now(), runId?: string): TourProgress {
   return {
     version: 1, tour_id: tour.id, release_id: tour.release_id, current_index: 0,
     completed_stop_ids: [], status: "in_progress", updated_at: now,
+    ...(runId && RUN_ID.test(runId) ? { run_id: runId } : {}),
   };
 }
 
@@ -36,6 +46,8 @@ export function parseTourProgress(value: unknown, tour: Route): TourProgress | n
       current_index: p.current_index as number,
       completed_stop_ids: tour.stops.map(stop => stop.poi.id).filter(id => complete.includes(id)),
       status: p.status, updated_at: p.updated_at,
+      // Progress saved before journey measurement keeps working, untracked.
+      ...(typeof p.run_id === "string" && RUN_ID.test(p.run_id) ? { run_id: p.run_id } : {}),
     };
   } catch { return null; }
 }

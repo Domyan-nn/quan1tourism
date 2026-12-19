@@ -1,6 +1,7 @@
 """Create/migrate PostgreSQL and preserve the existing local SQLite data."""
 
 import argparse
+import json
 import os
 import sqlite3
 import sys
@@ -24,8 +25,21 @@ IMPORT_TABLES = (
     "users", "categories", "languages", "pois", "media_assets", "poi_translations",
     "sessions", "content_releases", "audit_logs", "poi_identities", "ai_jobs", "ai_workers",
     "poi_engagements", "site_visit_sessions", "site_visit_daily", "site_presence_sessions",
-    "tours", "tour_stops", "tour_releases",
+    "tours", "tour_stops", "tour_releases", "journey_events", "rate_limits",
 )
+
+
+def derived_columns(name, row):
+    # Raw table copies bypass ORM events; older SQLite files also predate these
+    # columns, so rebuild search projections instead of importing them blank.
+    from app.search import poi_search_text, release_search_text
+
+    if name == "pois":
+        row["search_text"] = poi_search_text(row.get("name"), row.get("address"))
+    elif name == "content_releases":
+        snapshot = row.get("snapshot")
+        row["search_text"] = release_search_text(json.loads(snapshot) if isinstance(snapshot, str) else snapshot)
+    return row
 
 
 def save_configuration(url):
@@ -81,6 +95,7 @@ def copy_sqlite(target_engine, source_path):
                     row = {
                         key: value for key, value in row.items() if key in destination.c
                     }
+                    row = derived_columns(name, row)
                     for key, value in row.items():
                         if isinstance(value, datetime) and value.tzinfo is None:
                             row[key] = value.replace(tzinfo=UTC)

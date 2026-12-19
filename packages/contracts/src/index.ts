@@ -197,7 +197,41 @@ export interface TourProgress {
   completed_stop_ids: string[];
   status: "in_progress" | "completed";
   updated_at: number;
+  // Absent on progress saved before journey measurement; never sent elsewhere.
+  run_id?: string;
+}
+export interface JourneyTourStatistics {
+  started: number;
+  completed: number;
+  completion_rate: number | null;
+  stops_completed: number;
+  stops_with_playback_error: number;
+}
+export interface JourneyStatistics extends JourneyTourStatistics {
+  window_days: number;
+  tours: (JourneyTourStatistics & { tour_id: string; name: string })[];
+  measurement: string;
+}
+export interface OperationsStatus {
+  measured_at: string;
+  schema_ready: boolean;
+  schema_revision: string | null;
+  db_probe_ms: number;
+  ai_jobs: Partial<Record<"queued" | "running" | "completed" | "failed", number>>;
+  oldest_queued_seconds: number;
+  expired_leases: number;
+  worker_last_seen: string | null;
 }
 export {
-  tourProgressKey, createTourProgress, parseTourProgress, selectTourStop, completeTourStop,
+  tourProgressKey, createRunId, createTourProgress, parseTourProgress, selectTourStop, completeTourStop,
 } from "./tour-progress.ts";
+export {
+  JOURNEY_QUEUE_KEY, JOURNEY_QUEUE_LIMIT, createJourneyOutbox, enqueueJourneys, journeyEvents, journeyKey,
+  journeyResult, parseJourneyQueue, playbackErrorEvent,
+  type JourneyEvent, type JourneyKind, type JourneySendResult, type JourneyStorage,
+} from "./journeys.ts";
+export {
+  OFFLINE_TOUR_LIMIT, createOfflineTourPackage, formatBytes, offlineImageSources, offlineTourKey,
+  offlineTourStatus, offlineTourSummary, orphanedImages, parseOfflineTourPackage,
+  type OfflineTourPackage, type OfflineTourStatus,
+} from "./offline-tours.ts";

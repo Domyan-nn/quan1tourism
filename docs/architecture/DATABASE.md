@@ -1,6 +1,6 @@
 # Cơ sở dữ liệu thuyết minh đa ngôn ngữ
 
-Schema trong mã nguồn được quản lý bằng Alembic (`0001` → `0013`), worker protocol `3` theo `app/release-metadata.json`. Migration `0013` thêm tour pilot; đợt này chưa chạy migration vào database nghiệp vụ hoặc triển khai cloud. Báo cáo trước ghi nhận database `quan1tourism` trên PostgreSQL 18 local và chuyển dữ liệu từ SQLite; không dùng thông tin đó để suy ra schema cloud hiện tại. Backend đọc `DATABASE_URL` trong `.runtime/local.env`; biến shell được ưu tiên. Nếu không có cấu hình, vẫn hỗ trợ SQLite ở `.runtime/quan1.db`. PostGIS là tùy chọn và chỉ tạo khi extension có sẵn trên máy chủ. [Tour pilot và kết quả kiểm chứng](../guides/TOUR-PILOT.md).
+Schema trong mã nguồn được quản lý bằng Alembic (`0001` → `0014`), worker protocol `3` theo `app/release-metadata.json`. Migration `0013` thêm tour pilot; `0014` thêm cột tìm kiếm, bộ đếm giới hạn dùng chung và sự kiện hành trình. Migration `0014` mới chạy trên SQLite tạm và PostgreSQL 18 tạm (kiểm thử, diễn tập khôi phục), chưa chạy vào database nghiệp vụ hoặc cloud. Báo cáo trước ghi nhận database `quan1tourism` trên PostgreSQL 18 local và chuyển dữ liệu từ SQLite; không dùng thông tin đó để suy ra schema cloud hiện tại. Backend đọc `DATABASE_URL` trong `.runtime/local.env`; biến shell được ưu tiên. Nếu không có cấu hình, vẫn hỗ trợ SQLite ở `.runtime/quan1.db`. PostGIS là tùy chọn và chỉ tạo khi extension có sẵn trên máy chủ. [Tour pilot và kết quả kiểm chứng](../guides/TOUR-PILOT.md).
 
 | Bảng | Nội dung và ràng buộc |
 | --- | --- |
@@ -23,6 +23,8 @@ Schema trong mã nguồn được quản lý bằng Alembic (`0001` → `0013`),
 | `tours` | Tên, giới thiệu, thời lượng 5–1440 phút, status draft/published/archived, revision từ 1, updated_at; optimistic concurrency |
 | `tour_stops` | Khóa chính `(tour_id, position)`, position 0–29, khóa ngoại POI và unique `(tour_id, poi_id)`; POI không lặp trong cùng tuyến |
 | `tour_releases` | Snapshot bất biến của tuyến và các bài theo phiên bản POI; unique `(tour_id, revision)`, con trỏ is_current và created_at |
+| `rate_limits` | Khóa là SHA-256 của hành động + địa chỉ client; cửa sổ và số lần thử. Một câu lệnh upsert nguyên tử dùng chung cho mọi tiến trình API (đăng nhập/đăng ký web và native, sự kiện hành trình); dòng quá 24 giờ được dọn |
+| `journey_events` | ID là hash của bước logic; run_id ngẫu nhiên của thiết bị, hash phiên ẩn danh, tour/release, loại `tour_started`/`stop_completed`/`tour_completed`/`playback_error`, POI. Unique theo bước nên gửi lại hoặc phát lại khi có mạng không tạo bản ghi trùng |
 
 ## Khởi tạo hoặc nâng cấp
 
@@ -35,7 +37,9 @@ uv run alembic upgrade head
 uv run python -m app.seed --demo
 ```
 
-Migration tự thêm 15 lựa chọn ngôn ngữ, kể cả khi không chạy demo seed. Migration `0003` chuẩn hóa bản dịch; `0004` thêm nguồn Wikipedia và cho phép tọa độ chưa biết. Hai tọa độ phải cùng có giá trị hoặc cùng NULL. `0005`–`0007` bổ sung AI/identity và bảo vệ dữ liệu riêng; `0008` thêm engagement; `0009` thêm cấu hình GPS/narration; `0010` thêm tên danh mục Việt; `0011`/`0012` thêm visits/presence; `0013` thêm ba bảng tour và bật RLS trên PostgreSQL cho các bảng này. Với DB cũ, sao lưu và dừng backend trước khi nâng cấp. Startup không tự chạy migration; lệnh nâng cấp ở trên là thao tác chủ động của người vận hành. Không hỗ trợ downgrade phá hủy dữ liệu; giữ schema mở rộng khi rollback ứng dụng, khôi phục dữ liệu theo runbook nếu cần.
+`pois.search_text` và `content_releases.search_text` lưu tên/địa chỉ (và tiêu đề bản dịch công khai) đã bỏ dấu, chữ thường; tìm kiếm Admin và `/api/v1/catalog` lọc, đếm, phân trang bằng SQL thay vì nạp toàn bộ rồi lọc trong Python. Giá trị được tính lại khi lưu POI/tạo release; migration `0014` và công cụ import SQLite tính lại cho dữ liệu cũ.
+
+Migration tự thêm 15 lựa chọn ngôn ngữ, kể cả khi không chạy demo seed. Migration `0003` chuẩn hóa bản dịch; `0004` thêm nguồn Wikipedia và cho phép tọa độ chưa biết. Hai tọa độ phải cùng có giá trị hoặc cùng NULL. `0005`–`0007` bổ sung AI/identity và bảo vệ dữ liệu riêng; `0008` thêm engagement; `0009` thêm cấu hình GPS/narration; `0010` thêm tên danh mục Việt; `0011`/`0012` thêm visits/presence; `0013` thêm ba bảng tour và bật RLS trên PostgreSQL cho các bảng này; `0014` thêm `search_text`, `rate_limits`, `journey_events` (bật RLS trên PostgreSQL). Với DB cũ, sao lưu và dừng backend trước khi nâng cấp. Startup không tự chạy migration; lệnh nâng cấp ở trên là thao tác chủ động của người vận hành. Không hỗ trợ downgrade phá hủy dữ liệu; giữ schema mở rộng khi rollback ứng dụng, khôi phục dữ liệu theo runbook nếu cần.
 
 Để tạo PostgreSQL và chuyển toàn bộ dữ liệu SQLite, đặt URL kết nối trong `.runtime/local.env` rồi chạy từ thư mục gốc:
 
@@ -67,4 +71,4 @@ Nháp tuyến lưu thứ tự bằng `tour_stops`; một POI có thể thuộc n
 
 Lưu nháp tuyến giữ release hiện hành; công bố lại tạo release mới, chuyển con trỏ trong cùng transaction. POI được sửa nháp hoặc công bố phiên bản mới không tự thay snapshot của tour cũ. Khi trả tour công khai, backend kiểm tra từng POI vẫn còn release công khai và chưa lưu trữ; điểm bị ẩn làm toàn tuyến không còn khả dụng. Ngôn ngữ tắt và các trường riêng tiếp tục được lọc từ snapshot; snapshot lịch sử không bị sửa.
 
-Chưa có bảng tiến độ theo tài khoản. Web lưu tiến độ trong localStorage, Mobile trong SecureStore, gồm format version, tour_id, release_id, current_index, completed_stop_ids, status và updated_at. Logic dùng chung từ chối dữ liệu hỏng, ID lạ, điểm lặp, trạng thái hoàn tất không nhất quán và tiến độ khác release. Người chưa đăng nhập vẫn bắt đầu/tiếp tục/hoàn tất; khi lưu thiết bị lỗi, UI giữ tiến độ trong phiên và báo rõ giới hạn. Dữ liệu này chưa đồng bộ giữa thiết bị và không tạo gói nội dung offline.
+Chưa có bảng tiến độ theo tài khoản. Web lưu tiến độ trong localStorage, Mobile trong SecureStore, gồm format version, tour_id, release_id, current_index, completed_stop_ids, status và updated_at. Logic dùng chung từ chối dữ liệu hỏng, ID lạ, điểm lặp, trạng thái hoàn tất không nhất quán và tiến độ khác release. Người chưa đăng nhập vẫn bắt đầu/tiếp tục/hoàn tất; khi lưu thiết bị lỗi, UI giữ tiến độ trong phiên và báo rõ giới hạn. Dữ liệu này chưa đồng bộ giữa thiết bị. Tiến độ mới có thêm `run_id` ngẫu nhiên để đo hành trình; tiến độ lưu trước đó vẫn dùng được nhưng không được tính. Gói tuyến ngoại tuyến (Cache Storage trên web, `expo-file-system` trên mobile) lưu snapshot release, ngôn ngữ và ảnh; khi có mạng mà tuyến trả 404, gói bị xóa để nội dung đã rút không còn đọc được.

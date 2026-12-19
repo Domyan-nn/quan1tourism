@@ -10,6 +10,7 @@ export function SpeechPlayer({
   speechLocale,
   uiLocale = "vi",
   onStarted,
+  onError,
   autoRequest = 0,
   onAutoBlocked,
 }: {
@@ -17,6 +18,8 @@ export function SpeechPlayer({
   speechLocale: string;
   uiLocale?: string;
   onStarted?: () => void;
+  // Visitor-initiated playback failed; blocked automatic playback is not an error.
+  onError?: () => void;
   autoRequest?: number;
   onAutoBlocked?: () => void;
 }) {
@@ -47,6 +50,8 @@ export function SpeechPlayer({
   blockedRef.current = onAutoBlocked;
   const onStartedRef = useRef(onStarted);
   onStartedRef.current = onStarted;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   const matching = voices.filter((voice) =>
     voiceMatches(speechLocale, voice.lang),
   );
@@ -200,6 +205,7 @@ export function SpeechPlayer({
         setState("error");
         utterance.current = null;
         if (autoOwned.current) blockedRef.current?.();
+        else onErrorRef.current?.();
         setError(
           document.documentElement.lang === "vi"
             ? "Không phát được giọng đọc. Hãy chọn giọng khác hoặc thử lại."
@@ -219,6 +225,7 @@ export function SpeechPlayer({
                 : "Tap to listen; the browser has not allowed automatic playback.",
             );
             if (autoOwned.current) blockedRef.current?.();
+            else onErrorRef.current?.();
           }, 5000);
       } catch {
         item.onerror?.({ error: "not-allowed" } as SpeechSynthesisErrorEvent);

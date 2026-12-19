@@ -2,9 +2,7 @@ import io
 import os
 import secrets
 import time
-import unicodedata
 import uuid
-from collections import defaultdict, deque
 from datetime import timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, UploadFile
@@ -18,7 +16,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from .auth import COOKIE, COOKIE_SECURE, current_user, digest, optional_user, passwords, require
 from .content import (
-    audit, check_revision, get_poi, iso, publication_snapshot, ready, serialize, text_snapshot, touch, transition,
+    audit, check_revision, get_poi, iso, publication_snapshot, ready, serialize, serialize_many, text_snapshot, touch, transition,
 )
 from .engagement import ENGAGEMENT_COOKIE, record
 from .geocoding import search_places
@@ -36,6 +34,11 @@ from .media_storage import local_path, parse_reference, read_remote_image, remov
 from .release import SCHEMA_REVISION, WORKER_PROTOCOL
 from .statistics import router as statistics_router
 from .tours import router as tours_router
+from .search import normalized
+from .rate_limits import consume, reset
+from .public_schemas import PublicCatalog, PublicPoi
+from .observability import log_request, request_metrics, router as operations_router
+from .journeys import router as journeys_router
 
 app = FastAPI(title="Saigon Stories API", version="0.1.0")
 app.include_router(ai_router)
@@ -43,14 +46,31 @@ app.include_router(narration_router)
 app.include_router(native_auth_router)
 app.include_router(statistics_router)
 app.include_router(tours_router)
+app.include_router(operations_router)
+app.include_router(journeys_router)
 editors = require("editor", "reviewer", "admin")
-login_attempts: dict[str, deque] = defaultdict(deque)
-registration_attempts: dict[str, deque] = defaultdict(deque)
 
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     request_id = uuid.uuid4().hex
+    request.state.request_id = request_id
+    metrics = {"db_queries": 0, "db_ms": 0.0}
+    token = request_metrics.set(metrics)
+    started = time.perf_counter()
+    status = 500
+    try:
+        response = await apply_request_context(request, call_next)
+        status = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        log_request(request, request_id, started, status, metrics)
+        request_metrics.reset(token)
+
+
+async def apply_request_context(request, call_next):
+    request_id = request.state.request_id
     # Native clients persist this anonymous random ID in secure device storage;
     # they cannot rely on a browser cookie jar surviving an app restart.
     visit_session = request.headers.get("X-Quan1-Visit", request.cookies.get(ENGAGEMENT_COOKIE, ""))
@@ -62,7 +82,7 @@ async def request_context(request: Request, call_next):
     ):
         return JSONResponse({"detail": "Yêu cầu không hợp lệ.", "request_id": request_id}, status_code=403)
     response = await call_next(request)
-    if request.url.path.startswith(("/api/v1/pois", "/api/v1/tours")) or request.url.path in {
+    if request.url.path.startswith(("/api/v1/pois", "/api/v1/tours", "/api/v1/catalog", "/api/v1/journeys")) or request.url.path in {
         "/api/v1/events/visit", "/api/v1/events/presence",
     }:
         response.headers["Cache-Control"] = "no-store"
@@ -145,14 +165,7 @@ def start_session(user: User, request: Request, response: Response, db: DbSessio
 
 @app.post("/api/v1/auth/register", status_code=201)
 def register(data: Register, request: Request, response: Response, db: DbSession = Depends(get_db)):
-    key = request.client.host if request.client else "local"
-    attempts = registration_attempts[key]
-    cutoff = time.monotonic() - 300
-    while attempts and attempts[0] < cutoff:
-        attempts.popleft()
-    if len(attempts) >= 10:
-        raise HTTPException(429, "Bạn đã thử đăng ký nhiều lần. Vui lòng thử lại sau 5 phút.")
-    attempts.append(time.monotonic())
+    consume(request, db, "register")
     if db.scalar(select(User.id).where(func.lower(User.email) == data.email)):
         raise HTTPException(409, "Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.")
     user = User(name=data.name, email=data.email, password_hash=passwords.hash(data.password), role="visitor")
@@ -168,20 +181,13 @@ def register(data: Register, request: Request, response: Response, db: DbSession
 @app.post("/api/v1/admin/auth/login")
 @app.post("/api/v1/auth/login")
 def login(data: Login, request: Request, response: Response, db: DbSession = Depends(get_db)):
-    key = request.client.host if request.client else "local"
-    attempts = login_attempts[key]
-    cutoff = time.monotonic() - 300
-    while attempts and attempts[0] < cutoff:
-        attempts.popleft()
-    if len(attempts) >= 10:
-        raise HTTPException(429, "Bạn đã thử đăng nhập nhiều lần. Vui lòng thử lại sau 5 phút.")
-    attempts.append(time.monotonic())
+    limit_key = consume(request, db, "login")
     user = db.scalar(select(User).where(User.email == data.email.strip().lower()))
     if not user or not passwords.verify(data.password, user.password_hash):
         raise HTTPException(401, "Email hoặc mật khẩu chưa đúng.")
     if request.url.path.startswith("/api/v1/admin/") and user.role == "visitor":
         raise HTTPException(403, "Tài khoản du khách không có quyền truy cập trang quản trị.")
-    attempts.clear()
+    reset(db, limit_key)
     return start_session(user, request, response, db)
 
 
@@ -318,13 +324,6 @@ def delete_category(
     db.commit()
 
 
-def normalized(value: str):
-    return "".join(
-        c
-        for c in unicodedata.normalize("NFD", value.lower().replace("đ", "d"))
-        if not unicodedata.combining(c)
-    )
-
 
 @app.get("/api/v1/admin/pois")
 def list_pois(
@@ -343,23 +342,19 @@ def list_pois(
     if category:
         query = query.where(Poi.category_id == category)
     ordering = Poi.name if sort == "name" else Poi.updated_at.desc() if sort == "updated" else Poi.view_count.desc()
-    query = query.order_by(ordering, Poi.id.asc())
-    pois = list(db.scalars(query))
-    if q:
-        pois = [p for p in pois if normalized(q.strip()) in normalized(p.name + " " + p.address)]
-    return {
-        "items": [serialize(p, db, statistics=user.role == "admin")
-                  for p in pois[(page - 1) * page_size : page * page_size]],
-        "total": len(pois),
-        "page": page,
-        "page_size": page_size,
-    }
+    if q.strip():
+        query = query.where(Poi.search_text.contains(normalized(q.strip()), autoescape=True))
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    pois = list(db.scalars(query.order_by(ordering, Poi.id.asc()).offset((page - 1) * page_size).limit(page_size)))
+    return {"items": serialize_many(pois, db, statistics=user.role == "admin"),
+            "total": total, "page": page, "page_size": page_size}
+
 
 
 @app.get("/api/v1/admin/summary")
 def summary(db: DbSession = Depends(get_db), user: User = Depends(editors)):
     pois = list(db.scalars(select(Poi)))
-    data = [serialize(p, db) for p in pois]
+    data = serialize_many(pois, db)
     required = [language.code for language in languages(db, enabled_only=True) if language.required]
     ready_count = sum(all(p["translations"][code]["tts_ready"] for code in required) for p in data)
     return {
@@ -644,10 +639,35 @@ def media_file(media_id: str, request: Request, db: DbSession = Depends(get_db))
     )
 
 
+@app.get("/api/v1/catalog", response_model=PublicCatalog, response_model_exclude_unset=True)
+def public_catalog(locale: str = Query("vi", max_length=35), q: str = Query("", max_length=300),
+        category: str = "", page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=500),
+        db: DbSession = Depends(get_db)):
+    get_language(db, locale, enabled_only=True)
+    codes = {language.code for language in languages(db, enabled_only=True)}
+    query = select(Release).join(Poi, Poi.id == Release.poi_id).where(
+        Release.is_current.is_(True), Poi.status != "archived")
+    if q.strip():
+        query = query.where(Release.search_text.contains(normalized(q.strip()), autoescape=True))
+    if category:
+        query = query.where(Release.snapshot["category_id"].as_string() == category)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    releases = db.scalars(query.order_by(Poi.view_count.desc(), Poi.id).offset((page - 1) * page_size).limit(page_size))
+    items = []
+    for release in releases:
+        item = text_snapshot(release.snapshot, codes)
+        item["translations"] = {code: {**tr, "text": ""} for code, tr in item["translations"].items()}
+        item["content_loaded"] = False
+        items.append(item)
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
 @app.get("/api/v1/pois")
 def public_pois(locale: str = Query("vi", max_length=35), db: DbSession = Depends(get_db)):
     get_language(db, locale, enabled_only=True)
     enabled_codes = {language.code for language in languages(db, enabled_only=True)}
+    # Full text in every enabled language: the map card switches narration
+    # language per place without another request. /catalog is the text-free list.
     return {
         "items": [
             text_snapshot(r.snapshot, enabled_codes)
@@ -660,7 +680,7 @@ def public_pois(locale: str = Query("vi", max_length=35), db: DbSession = Depend
     }
 
 
-@app.get("/api/v1/pois/{poi_id}")
+@app.get("/api/v1/pois/{poi_id}", response_model=PublicPoi, response_model_exclude_unset=True)
 def public_poi(poi_id: str, request: Request, locale: str = Query("vi", max_length=35),
                track_view: bool = True,
                db: DbSession = Depends(get_db)):

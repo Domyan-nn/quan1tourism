@@ -703,6 +703,16 @@ h1 {
   border-radius: inherit;
   background: #4b6c3e;
 }
+.journey-table td {
+  color: #44523d;
+  font-variant-numeric: tabular-nums;
+}
+.journey-table td:first-child {
+  color: var(--text);
+  font-weight: 500;
+  white-space: normal;
+  min-width: 180px;
+}
 .visit-engagement {
   font-size: 0.8rem;
   line-height: 1.8;

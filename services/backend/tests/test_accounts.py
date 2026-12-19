@@ -1,4 +1,3 @@
-from collections import defaultdict, deque
 from datetime import timedelta, timezone
 from types import SimpleNamespace
 from pathlib import Path
@@ -13,12 +12,6 @@ from app.auth import COOKIE, digest, passwords
 from app.models import Session, User, now
 from conftest import login
 from test_workflow import create, publish, upload
-
-
-@pytest.fixture(autouse=True)
-def isolate_limits(monkeypatch):
-    monkeypatch.setattr("app.main.registration_attempts", defaultdict(deque))
-    monkeypatch.setattr("app.main.login_attempts", defaultdict(deque))
 
 
 def payload(**changes):

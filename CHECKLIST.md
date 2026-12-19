@@ -28,7 +28,9 @@ Cập nhật ngày 09/11/2026. Trong đợt tour đã chạy toàn bộ backend 
 | Tiến độ tour Mobile native | đã làm chưa kiểm thử | TypeScript, Hermes export và logic dùng chung đạt; UI/SecureStore/vòng đời trên điện thoại thật còn chờ |
 | Expo SDK 58/mobile và narration | đã kiểm thử | Có bản đồ, native auth, SecureStore, Expo Speech; báo cáo SDK/logic không thay nghiệm thu thiết bị |
 | GPS foreground/geofence | đã kiểm thử | Logic dùng chung: độ chính xác, dwell, cooldown và trạng thái app; GPS thật còn cần thực địa |
-| PWA/gói nội dung offline và đồng bộ giữa thiết bị | chưa làm | Tiến độ local không phải tải gói nội dung hoặc đồng bộ tài khoản |
+| Gói tuyến offline (web service worker, mobile expo-file-system) | đã làm, kiểm thử trình duyệt | E2E desktop/Pixel 7 mô phỏng: tải, mất mạng, mở lại, đồng bộ sự kiện; chưa thử trên điện thoại thật |
+| Đo hành trình tour (bắt đầu/điểm dừng/hoàn thành/lỗi giọng đọc) | đã kiểm thử | Backend, unit và E2E; Admin hiển thị theo tuyến; schema 0014 |
+| Đồng bộ tiến độ giữa thiết bị | chưa làm | Tiến độ vẫn lưu trên từng thiết bị |
 | TTS trình duyệt | đã kiểm thử | Không cần API key; giọng và kết nối phụ thuộc trình duyệt/hệ điều hành |
 | Dịch AI hỗ trợ biên tập | đã kiểm thử | Queue/validator/duyệt có kiểm thử; model qwen3:4b chưa vượt pilot theo báo cáo AI-TRANSLATION-RELIABILITY |
 | TTS máy chủ/audio sinh trước | chưa làm | Web Speech/Expo Speech hiện đọc văn bản trên thiết bị |
@@ -38,5 +40,6 @@ Cập nhật ngày 09/11/2026. Trong đợt tour đã chạy toàn bộ backend 
 | Thống kê visits/presence/view/listen và chống trùng | đã kiểm thử | Theo phiên/cửa sổ thời gian, không đếm staff; listen bắt đầu không chứng minh nghe hết; xem SITE-STATISTICS/MAPS-STATISTICS |
 | GPS nền/khóa màn hình/cuộc gọi trên thiết bị | chưa làm | Mobile hiện foreground; nghiệm thu hành vi nền, giọng thật và gián đoạn trên điện thoại còn thiếu |
 | CI build/typecheck/tests | đã kiểm thử | Có workflow Ubuntu, PostgreSQL 17/18, build/E2E/security và runbook; bằng chứng từng run tại CICD/CICD-VERIFICATION, đợt tour chưa có run cloud mới được xác nhận |
-| Diễn tập backup/restore và load test | chưa làm | Có hướng dẫn, chưa đo khả năng phục vụ |
+| Diễn tập backup/restore | đã kiểm thử trên cluster tạm | `scripts/database/restore_drill.py --disposable` đạt; chưa diễn tập với archive production và media |
+| Load test | chưa làm | Chưa đo khả năng phục vụ |
 | Phát hành thay đổi tour lên cloud | chưa làm | Chưa deploy hoặc migrate schema 0013 vào DB nghiệp vụ trong đợt này; đối chiếu artifact/schema bằng runbook trước phát hành |

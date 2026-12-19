@@ -31,7 +31,7 @@
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.mjs",
     "test:narration": "node --experimental-strip-types --test tests/unit/narration-logic.test.mjs tests/unit/narration-review.test.mjs",
     "test:categories": "node --experimental-strip-types --test tests/unit/category-label.test.mjs",
-    "test:tours": "node --experimental-strip-types --test tests/unit/tour-progress.test.mjs"
+    "test:tours": "node --experimental-strip-types --test tests/unit/tour-progress.test.mjs tests/unit/journeys.test.mjs tests/unit/offline-tours.test.mjs"
   },
   "engines": {
     "node": ">=22.22.0"

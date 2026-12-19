@@ -74,7 +74,7 @@ Nút chỉ đường mở ứng dụng/trang bản đồ ngoài; dự án chưa 
 
 `tours` và `tour_stops` lưu bản nháp; `tour_releases` lưu snapshot. Các bảng bật RLS trên PostgreSQL theo mô hình truy cập backend hiện tại. Lịch sử hành động có tour ID/revision trong `audit_logs`. Import SQLite → PostgreSQL đã mở rộng tới toàn bộ 19 bảng ứng dụng và dừng khi gặp bảng chưa được xử lý.
 
-Tiến độ phiên bản `1` gồm tour ID, release ID, điểm hiện tại, danh sách điểm hoàn thành, trạng thái và thời điểm cập nhật. Bộ phân tích kiểm tra dữ liệu lưu trữ trước khi dùng; không gửi tiến độ hoặc tọa độ lên server. Chưa có đồng bộ giữa thiết bị hay thống kê hoàn tất tour ở backend.
+Tiến độ phiên bản `1` gồm tour ID, release ID, điểm hiện tại, danh sách điểm hoàn thành, trạng thái và thời điểm cập nhật. Bộ phân tích kiểm tra dữ liệu lưu trữ trước khi dùng; không gửi tiến độ hoặc tọa độ lên server. Chưa có đồng bộ tiến độ giữa thiết bị. Từ 09/11/2026, thao tác bắt đầu, hoàn thành điểm dừng, hoàn thành tuyến và lỗi phát giọng đọc được gửi lên `POST /api/v1/journeys` (ẩn danh, chống ghi trùng, xếp hàng khi mất mạng) và tổng hợp ở mục Hiệu quả tuyến tham quan của Admin; xem [báo cáo cải thiện hệ thống](../reports/system-improvements.md).
 
 ## Kiểm chứng kỹ thuật
 
@@ -114,6 +114,8 @@ Trên Windows trong lượt này, ba server QA được chạy riêng và dùng 
 
 ## Phiếu nghiệm thu thực địa còn chờ
 
+Kịch bản chi tiết cho cả Android và iOS, gồm tải tuyến ngoại tuyến, khởi động lại khi không có mạng và gửi lại sự kiện: [DEVICE-TEST-SHEET.md](./DEVICE-TEST-SHEET.md).
+
 Ghi người kiểm tra, ngày, release, thiết bị/OS, locale và bằng chứng cho từng dòng; hiện chưa có dòng nào được xác nhận trên điện thoại thật trong lượt này.
 
 | Nội dung cần kiểm tra | Trạng thái | Bằng chứng cần điền |
@@ -126,4 +128,4 @@ Ghi người kiểm tra, ngày, release, thiết bị/OS, locale và bằng ch�
 | GPS từ chối/cho phép, vào/ra Tours, chuyển nền/cuộc gọi | Chưa kiểm tra thiết bị thật | Quyền, watcher/audio dừng, kết quả |
 | Mạng yếu/mất mạng và lỗi lưu trữ | Chưa kiểm tra thiết bị thật | Thông báo lỗi, khả năng tiếp tục trong phiên |
 
-PWA/gói nội dung offline, audio sinh trước, GPS nền, bản đồ offline, đồng bộ tiến độ và nghiệm thu production vẫn nằm ngoài bản pilot này. Phần củng cố tài liệu/kỹ thuật đã được thực hiện; việc phê duyệt nội dung và thực địa chỉ được đóng sau khi có bằng chứng tương ứng.
+Gói tuyến ngoại tuyến (nội dung, ảnh, mọi ngôn ngữ đang bật) đã có trên web và mobile từ 09/11/2026, chưa kiểm chứng trên điện thoại thật. Audio sinh trước, GPS nền, bản đồ offline, đồng bộ tiến độ và nghiệm thu production vẫn nằm ngoài bản pilot này. Phần củng cố tài liệu/kỹ thuật đã được thực hiện; việc phê duyệt nội dung và thực địa chỉ được đóng sau khi có bằng chứng tương ứng.

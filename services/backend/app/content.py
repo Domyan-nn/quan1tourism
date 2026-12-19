@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .languages import languages
-from .models import Audit, Media, Poi, Release, User, now
+from .models import AiJob, Audit, Media, Poi, Release, User, now
 from .narration_review import mark_reviewed, review_states
 
 
@@ -13,11 +13,13 @@ def iso(value):
     return value.isoformat() + ("Z" if value.tzinfo is None else "")
 
 
-def serialize(poi: Poi, db: Session, *, statistics=False):
+def serialize(poi: Poi, db: Session, *, statistics=False, context=None):
     translations = {}
-    current_release = db.scalar(select(Release).where(Release.poi_id == poi.id, Release.is_current.is_(True)))
+    current_release = (context["releases"].get(poi.id) if context is not None else
+        db.scalar(select(Release).where(Release.poi_id == poi.id, Release.is_current.is_(True))))
+    language_rows = context["languages"] if context is not None else languages(db)
     values = poi.translations
-    for language in languages(db):
+    for language in language_rows:
         locale = language.code
         tr = values.get(locale, {})
         translations[locale] = {
@@ -41,7 +43,8 @@ def serialize(poi: Poi, db: Session, *, statistics=False):
         "trigger_radius_m": poi.trigger_radius_m,
         "auto_narration_enabled": poi.auto_narration_enabled,
         "narration_meta": poi.narration_meta,
-        "narration_review": review_states(poi, db),
+        "narration_review": review_states(poi, db,
+            jobs=context["jobs"].get(poi.id, []) if context is not None else None, language_rows=language_rows),
         "source": poi.source,
         "status": poi.status,
         "revision": poi.revision,
@@ -53,6 +56,20 @@ def serialize(poi: Poi, db: Session, *, statistics=False):
         "is_demo": poi.is_demo,
         "has_published": current_release is not None,
     }
+
+
+def serialize_many(pois, db, *, statistics=False):
+    if not pois:
+        return []
+    ids = [poi.id for poi in pois]
+    releases = {r.poi_id: r for r in db.scalars(select(Release).where(
+        Release.poi_id.in_(ids), Release.is_current.is_(True)))}
+    jobs = {}
+    for job in db.scalars(select(AiJob).where(AiJob.payload["kind"].as_string() == "supplement",
+            AiJob.payload["poi_id"].as_string().in_(ids)).order_by(AiJob.created_at.desc())):
+        jobs.setdefault(job.payload["poi_id"], []).append(job)
+    context = {"languages": languages(db), "releases": releases, "jobs": jobs}
+    return [serialize(poi, db, statistics=statistics, context=context) for poi in pois]
 
 
 def get_poi(db: Session, poi_id: str):

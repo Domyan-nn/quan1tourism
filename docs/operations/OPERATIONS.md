@@ -37,10 +37,18 @@ Lưu nháp giữ snapshot công khai cũ; muốn gỡ công khai dùng Ẩn. AI 
 Binary backend 0008 có readiness revision cứng: phải diễn tập bản tương thích trước rollback trên schema 0009.
 
 - `/api/v1/health/live`: process hoạt động.
-- `/api/v1/health/ready`: DB truy cập được users và Alembic revision đúng 0010; không phụ thuộc Ollama/Internet.
+- `/api/v1/health/ready`: DB truy cập được users và Alembic revision đúng `schema_revision` trong release-metadata.json (hiện 0014); không phụ thuộc Ollama/Internet.
 - `/api/v1/version`: release SHA và worker protocol. Render dùng RENDER_GIT_COMMIT; không đặt RELEASE_SHA cố định gây che bản mới.
 - `/release.json`: identity frontend đã build; Worker trả no-store.
 - `X-Request-ID`: đối chiếu request; không log cookie/password/worker token/DSN/request body.
+- Log `quan1.requests`: mỗi request một dòng JSON `http_request` gồm request_id, method, route mẫu (không query string),
+  status, duration_ms, số truy vấn DB và tổng thời gian DB. Lỗi 5xx ghi mức ERROR. Không có body, cookie, ID phiên du khách.
+- `GET /api/v1/admin/operations` (chỉ admin; Admin hiển thị ở mục Tình trạng vận hành): revision schema có khớp ứng dụng,
+  thời gian probe DB, số job AI theo trạng thái, job chờ lâu nhất, lease quá hạn và lần cuối worker heartbeat.
+- `GET /api/v1/admin/journeys` (chỉ admin): lượt bắt đầu/hoàn thành tuyến, điểm dừng đã xong, lỗi phát giọng đọc trong 30 ngày,
+  theo từng tuyến. Chỉ tính thao tác du khách; tài khoản nhân viên bị bỏ qua.
+- Giới hạn đăng nhập/đăng ký (10 lần/5 phút/địa chỉ) và sự kiện hành trình (300/phút) lưu trong bảng `rate_limits`,
+  nên áp dụng chung khi chạy nhiều tiến trình API. Địa chỉ lấy từ client ASGI; đứng sau proxy cần cấu hình proxy headers tin cậy.
 
 Smoke mặc định chỉ GET: chi tiết dùng `?track_view=false`, không ghi lượt nghe/xem; normal visitor vẫn đếm theo hành vi hiện có.
 Chỉ admin nhận thống kê; public snapshot bỏ counters, nháp/ẩn không public, nhân sự preview không tăng lượt.
@@ -53,6 +61,8 @@ Không upload dump/media/secret vào GitHub artifact. pg_dump phải phù hợp 
 vào DB/storage khác. Public schema backup không thay Supabase auth/storage/global objects backup nếu có dùng.
 Bảo toàn accounts/sessions, bản dịch/nguồn, releases/audit, media, thống kê/dedup và AI queue/lease/worker pairing.
 Hướng dẫn cụ thể và cách giữ dữ liệu phát sinh sau backup nằm ở ROLLBACK-RUNBOOK.
+Diễn tập khôi phục DB tự động: `scripts/database/restore_drill.py` (`--disposable` cho cluster tạm với dữ liệu tổng hợp,
+`--archive` cho archive thật vào DB mới trên server rehearsal). Bằng chứng trong `.runtime/restore-drill/`.
 
 Nếu migration/deploy/poll lỗi: giữ evidence reconcile, kiểm tra deploy ID/revision/lock trước khi retry.
 Không bấm Cancel giữa migration; không suy health thành công là commit mới. Khi cần rollback, dừng release mới và theo runbook.

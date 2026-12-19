@@ -59,5 +59,24 @@ Sao lưu toàn bộ media bền vững cùng mốc dữ liệu; nếu không có
    kế hoạch bảo toàn dữ liệu phát sinh sau backup, cutover có thể quay lại và kiểm tra toàn bộ media/AI queue.
    Runbook này **không** cho phép tự restore/downgrade production.
 
+### Công cụ diễn tập
+
+`scripts/database/restore_drill.py` tự động hóa bước 2–4 phần database: kiểm tra SHA256 và `pg_restore --list`,
+tạo **DB mới tên `quan1_restore_drill_<thời điểm>`**, restore với `--exit-on-error --single-transaction`, so số dòng và
+checksum từng bảng, revision Alembic, RLS và ràng buộc, chạy readiness/list API trên bản sao (không bật worker), đo thời gian,
+rồi chỉ xóa đúng DB nó tạo. Không bao giờ restore đè DB có sẵn. Media và Supabase auth/storage không nằm trong công cụ này.
+
+```powershell
+# Cluster PostgreSQL tạm + dữ liệu tổng hợp; không chạm DB nào khác
+services/backend/.venv/Scripts/python.exe scripts/database/restore_drill.py --disposable
+# Archive thật (ví dụ từ migrate_cloud.py) vào server rehearsal; URL chỉ qua biến môi trường
+$env:RESTORE_DRILL_SERVER_URL = "<rehearsal server URL>"
+services/backend/.venv/Scripts/python.exe scripts/database/restore_drill.py --archive .runtime/backups/<file>.dump
+```
+
+Lần chạy `--disposable` ngày 09/11/2026 (PostgreSQL 18, schema 0014): 22 bảng, 95 dòng khớp số dòng và checksum với nguồn,
+RLS bật trên 22 bảng, 0 ràng buộc chưa xác thực, 5 API đọc trả 200; restore 0,34 s, tổng 4,52 s. Đây là dữ liệu tổng hợp,
+không phải bằng chứng restore backup production hay RTO thực tế.
+
 Giới hạn: CI đã có rehearsal migration/data preservation, không phải bằng chứng restore backup production.
 Version/retention Cloudflare và khả năng rollback Render phải kiểm tra trong dashboard trước release.

@@ -14,7 +14,7 @@ Kết quả sắp xếp và kiểm tra: [báo cáo ngày 09/11/2026](reports/DIR
 
 ## Hướng dẫn theo chức năng
 
-- [Tour pilot](guides/TOUR-PILOT.md)
+- [Tour pilot](guides/TOUR-PILOT.md), [phiếu kiểm thử thiết bị Android/iOS](guides/DEVICE-TEST-SHEET.md)
 - [Mobile và Expo](guides/MOBILE-EXPO.md), [SDK 58](guides/MOBILE-SDK58.md), [QR](guides/EXPO-QR.md)
 - [GPS và thuyết minh](guides/NARRATION-GPS.md), [duyệt thuyết minh](guides/ADMIN-NARRATION-REVIEW.md)
 - [Dịch AI](guides/AI-TRANSLATION-RELIABILITY.md), [danh mục song ngữ](guides/BILINGUAL-CATEGORIES.md)

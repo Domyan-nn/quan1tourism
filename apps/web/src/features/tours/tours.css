@@ -30,3 +30,10 @@
   .tour-stop-nav ol { max-height: 210px; overflow: auto; }
   .tour-stop > .button { display: flex; width: 100%; justify-content: center; }
 }
+.tour-offline { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 14px 0 6px; padding: 14px 16px; border: 1px dashed #b9cba9; border-radius: 12px; background: #fbfdf7; color: #355740; }
+.tour-offline .button { display: inline-flex; gap: 7px; align-items: center; }
+.tour-offline-message:empty { display: none; }
+.tour-saved { display: flex; gap: 7px; align-items: center; color: #355740; font-weight: 600; font-size: .9rem; }
+@media (max-width: 760px) {
+  .tour-offline .button { width: 100%; justify-content: center; }
+}
