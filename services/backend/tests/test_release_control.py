@@ -90,7 +90,7 @@ def test_render_free_service_needs_locked_python_and_matching_storage(monkeypatc
     service = {"autoDeploy": "no", "rootDir": "services/backend", "serviceDetails": details,
                "suspended": "not_suspended", "branch": "main", "repo": "https://github.com/owner/repo"}
     values = {"DATABASE_URL": url, "MEDIA_STORAGE_DRIVER": "supabase", "SUPABASE_STORAGE_BUCKET": "place-images",
-              "SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co", "SUPABASE_SECRET_KEY": "fixture",
+              "SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co", "SUPABASE_SECRET_KEY": "x" * 24,
               "APP_ENV": "production", "COOKIE_SECURE": "true", "AI_MODE": "worker",
               "QUAN1_IGNORE_LOCAL_ENV": "1", "MEDIA_ROOT": "/tmp/media"}
 
@@ -104,6 +104,9 @@ def test_render_free_service_needs_locked_python_and_matching_storage(monkeypatc
     monkeypatch.setattr(control, "api", api)
     control.render_preflight()
     for obj, key, bad in [(details, "plan", "starter"), (service, "branch", "fork"),
+                          (values, "DATABASE_URL", url + "?sslmode=disable"),
+                          (values, "SUPABASE_SECRET_KEY", "short"),
+                          (values, "SUPABASE_SECRET_KEY", "x" * 30 + " "),
                           (commands, "buildCommand", "alembic upgrade head"),
                           (values, "MEDIA_STORAGE_DRIVER", "local"),
                           (values, "SUPABASE_URL", "https://other.supabase.co")]:
@@ -279,14 +282,57 @@ def test_staging_rejects_equivalent_production_origins(origin):
     assert caught.value.keys == ('BACKEND_ORIGIN',)
 
 
-def test_production_accepts_equivalent_reviewed_origin_spelling():
+def production_settings():
+    import time
     values = complete_settings()
     values['RELEASE_ENVIRONMENT'] = 'production'
     values['PRODUCTION_DATABASE_IDENTITY'] = values['DATABASE_IDENTITY']
     for key in ('BACKEND_ORIGIN', 'PUBLIC_ORIGIN', 'RENDER_SERVICE_ID', 'WORKER_NAME'):
         values['PRODUCTION_' + key] = values['CLOUDFLARE_WORKER_NAME' if key == 'WORKER_NAME' else key]
     values['BACKEND_ORIGIN'] = 'https://STAGE.test:443/'
+    values.update(RELEASE_SHA="a" * 40, BACKUP_REFERENCE="backup-" + "b" * 64)
+    values["VERIFIED_BACKUP"] = json.dumps({
+        "reference": values["BACKUP_REFERENCE"], "release": values["RELEASE_SHA"],
+        "database_identity": values["DATABASE_IDENTITY"], "timestamp": int(time.time()),
+        "restore_verified": True, "media_verified": True,
+    })
+    return values
+
+
+def test_production_accepts_equivalent_reviewed_origin_spelling():
+    values = production_settings()
     preflight.validate(values)
+
+
+@pytest.mark.parametrize("field,value", [("reference", "xyz"), ("release", "c" * 40),
+                         ("database_identity", "another"), ("timestamp", 1), ("timestamp", 9999999999),
+                         ("restore_verified", False), ("media_verified", False)])
+def test_reject_stale_incomplete_or_mismatched_backups(field, value):
+    settings = production_settings()
+    settings["VERIFIED_BACKUP"] = json.dumps(json.loads(settings["VERIFIED_BACKUP"]) | {field: value})
+    with pytest.raises(preflight.PreflightError, match="Backup"):
+        preflight.validate(settings)
+
+
+@pytest.mark.parametrize("ref", ["xyz", "https://example.test/no-backup", "backup-" + "e" * 64])
+def test_dispatch_cannot_select_an_unverified_backup(ref):
+    with pytest.raises(preflight.PreflightError, match="Backup"):
+        preflight.validate(production_settings() | {"BACKUP_REFERENCE": ref})
+
+
+def test_migration_cli_rejects_implicit_environment_and_different_target(monkeypatch):
+    migration = load("release_migrate")
+    for key, value in production_settings().items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(sys, "argv", ["release_migrate.py", "--output", "unused"])
+    monkeypatch.setattr(migration, "migrate", lambda *_: pytest.fail("Must stop before connecting"))
+    monkeypatch.delenv("RELEASE_ENVIRONMENT")
+    with pytest.raises(RuntimeError, match="explicit production"):
+        migration.main()
+    monkeypatch.setenv("RELEASE_ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://other@other/db")
+    with pytest.raises(RuntimeError, match="targets differ"):
+        migration.main()
 
 
 @pytest.mark.parametrize('override', ['host=production', 'hostaddr=127.0.0.1', 'port=6543',

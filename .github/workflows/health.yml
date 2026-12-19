@@ -1,0 +1,46 @@
+name: Production health
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: production-health
+  cancel-in-progress: true
+jobs:
+  health:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check public readiness and release consistency
+        run: |
+          python - <<'PY'
+          import json, re, time
+          from urllib.request import Request, urlopen
+
+          origin = "https://quan1tourism.atnn2411.workers.dev"
+          def read(path):
+              with urlopen(Request(origin + path, headers={"User-Agent": "Quan1-Health/1.0",
+                                                           "Cache-Control": "no-cache"}), timeout=90) as reply:
+                  if reply.url != origin + path or reply.status != 200:
+                      raise ValueError("Unexpected route")
+                  return json.loads(reply.read(8192)), reply.headers
+
+          for attempt in range(3):
+              try:
+                  ready, _ = read("/api/v1/health/ready")
+                  api, _ = read("/api/v1/version")
+                  site, headers = read("/release.json")
+                  if (ready.get("status") == "ok" and re.fullmatch("[a-f0-9]{40}", site["release"])
+                          and headers.get("X-Release-SHA") == site["release"]
+                          and all(api[key] == site[key] for key in ("release", "schema_revision", "worker_protocol"))):
+                      print("Ready. API, Worker and site agree on", site["release"])
+                      break
+              except (OSError, KeyError, TypeError, ValueError):
+                  pass
+              if attempt < 2:
+                  time.sleep(15)
+          else:
+              raise SystemExit("Production readiness or release mismatch. Inspect the deployment receipt.")
+          PY

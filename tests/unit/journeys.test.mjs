@@ -91,3 +91,30 @@ test("outbox still sends when storage is unavailable", async () => {
   await outbox.add(journeyEvents(null, createTourProgress(tour, 1, run)));
   assert.deepEqual(sent, ["tour_started"]);
 });
+
+test("readable stale storage cannot erase unsaved events or replay sent ones", async () => {
+  let stored = [];
+  let full = true, online = false;
+  const sent = [];
+  const outbox = createJourneyOutbox({
+    load: () => stored,
+    save(queue) { if (full) throw new Error("QuotaExceededError"); stored = queue; },
+  }, async event => {
+    if (!online) return "retry";
+    sent.push(event.kind);
+    return "sent";
+  });
+  const progress = createTourProgress(tour, 1, run);
+  assert.equal(await outbox.add(journeyEvents(null, progress)), 1);
+  full = false;
+  assert.equal(await outbox.flush(), 1);
+  assert.equal(stored.length, 1);
+  full = true;
+  online = true;
+  assert.equal(await outbox.add(playbackErrorEvent(progress, "a")), 0);
+  await outbox.flush();
+  full = false;
+  await outbox.flush();
+  assert.deepEqual(stored, []);
+  assert.deepEqual(sent, ["tour_started", "playback_error"]);
+});

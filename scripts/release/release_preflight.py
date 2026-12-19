@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 from urllib.parse import urlsplit
 
 VARIABLES = (
@@ -96,6 +97,26 @@ def validate(environment):
         r"[A-Za-z0-9_.:/-]{3,200}", environment.get("BACKUP_REFERENCE", "")
     ):
         raise PreflightError("Backup/schema compatibility review required", ("MIGRATION_APPROVED", "BACKUP_REFERENCE"))
+    if production:
+        check_backup(environment)
+
+
+def check_backup(environment):
+    """Dispatch input alone cannot attest to a fresh backup."""
+    reference = environment.get("BACKUP_REFERENCE", "")
+    try:
+        approved = json.loads(environment["VERIFIED_BACKUP"])
+        ok = (re.fullmatch("backup-[0-9a-f]{64}", reference)
+              and re.fullmatch("[0-9a-f]{40}", environment["RELEASE_SHA"])
+              and approved["reference"] == reference and approved["release"] == environment["RELEASE_SHA"]
+              and approved["database_identity"] == environment["DATABASE_IDENTITY"]
+              and approved["restore_verified"] is True and approved["media_verified"] is True
+              and 0 <= time.time() - int(approved["timestamp"]) <= 7200)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        ok = False
+    if not ok:
+        raise PreflightError("Backup must match this commit and database and be verified within two hours",
+                             ("VERIFIED_BACKUP", "BACKUP_REFERENCE"))
 
 
 def main():

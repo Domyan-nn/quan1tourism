@@ -1,7 +1,7 @@
 # Rollback ứng dụng và phục hồi dữ liệu
 
 Không tự `alembic downgrade`, không restore đè DB đang chạy. Rollback ứng dụng và khôi phục dữ liệu là hai quy trình riêng.
-Nhiệm vụ này không deploy/rollback cloud hoặc ghi dữ liệu production. Đối chiếu tên danh mục từ xa chỉ dùng SELECT, lượt xác minh cuối trong transaction READ ONLY.
+Với schema 0014, bản 31316c9 yêu cầu đúng 0013 và trả 503 sau nâng cấp. Không rollback về bản đó khi DB ở 0014. Giữ nguyên DB và ảnh, dùng bản sửa tiến tương thích 0014. Nếu chỉ lỗi giao diện, phục hồi bản Worker đã kiểm chứng tương thích với API hiện tại. Xem [runbook phát hành](DEPLOYMENT-RUNBOOK.md) để kiểm tra bản sao có PostGIS.
 
 ## Rollback ứng dụng
 

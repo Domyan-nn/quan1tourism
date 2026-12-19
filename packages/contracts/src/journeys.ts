@@ -83,6 +83,7 @@ export interface JourneyStorage {
 // so a start always reaches the server before the stops of the same run.
 export function createJourneyOutbox(storage: JourneyStorage, send: (event: JourneyEvent) => Promise<JourneySendResult>) {
   let memory: JourneyEvent[] = [];
+  let unsaved = false;
   let chain: Promise<unknown> = Promise.resolve();
   const serial = <T>(operation: () => Promise<T>) => {
     const pending = chain.then(operation, operation);
@@ -90,15 +91,18 @@ export function createJourneyOutbox(storage: JourneyStorage, send: (event: Journ
     return pending;
   };
   const read = async () => {
+    // A quota error can leave storage readable but stale, even after a send.
+    if (unsaved) return memory;
     try { memory = parseJourneyQueue(await storage.load()); } catch { /* Keep the in-memory queue. */ }
     return memory;
   };
   const write = async (queue: JourneyEvent[]) => {
     memory = queue;
-    try { await storage.save(queue); } catch { /* Events still send during this session. */ }
+    try { await storage.save(queue); unsaved = false; } catch { unsaved = true; }
   };
   const flush = () => serial(async () => {
     let queue = await read();
+    if (unsaved) await write(queue);
     while (queue.length) {
       let result: JourneySendResult;
       try { result = await send(queue[0]); } catch { result = "retry"; }

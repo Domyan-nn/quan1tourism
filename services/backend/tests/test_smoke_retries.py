@@ -108,3 +108,22 @@ def test_smoke_requires_worker_header_sha_even_when_frontend_body_matches(monkey
         with pytest.raises(AssertionError, match="another release"):
             smoke.smoke("https://stage.test", RELEASE, tiles=False, require_worker=True, attempts=3, retry_delay=0)
     assert counts["/release.json"] == 3
+
+
+@pytest.mark.parametrize("mime", ["image/webp", "text/html"])
+def test_smoke_reads_public_media_without_accepting_html(monkeypatch, mime):
+    def changes(path, count):
+        if path == "/api/v1/pois":
+            return Reply(path, {"items": [{"id": "fixture", "image_id": "asset"}]})
+        if path == "/api/v1/media/asset":
+            response = Reply(path, b"fixture")
+            response.headers["Content-Type"] = mime
+            return response
+
+    counts = opener(monkeypatch, changes)
+    if mime.startswith("image/"):
+        smoke.smoke("https://stage.test", RELEASE, tiles=False, site=False)
+    else:
+        with pytest.raises(AssertionError, match="public image"):
+            smoke.smoke("https://stage.test", RELEASE, tiles=False, site=False)
+    assert counts["/api/v1/media/asset"] == 1

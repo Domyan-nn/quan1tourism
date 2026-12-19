@@ -34,7 +34,8 @@ jobs:
       RELEASE_SHA: ${{ inputs.release_sha }}
       CI_RUN_ID: ${{ inputs.ci_run_id }}
       STAGING_RUN_ID: ${{ inputs.staging_run_id || github.run_id }}
-      BACKUP_REFERENCE: ${{ inputs.backup_reference || vars.BACKUP_REFERENCE }}
+      BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+      VERIFIED_BACKUP: ${{ vars.VERIFIED_BACKUP }}
       MIGRATION_APPROVED: ${{ vars.MIGRATION_APPROVED }}
       RELEASE_ENVIRONMENT: ${{ inputs.environment }}
       BACKEND_ORIGIN: ${{ vars.BACKEND_ORIGIN }}

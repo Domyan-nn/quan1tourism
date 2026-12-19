@@ -128,7 +128,10 @@ def render_preflight():
         from sqlalchemy.engine import make_url
         db = make_url(values["DATABASE_URL"])
         project = (db.username or "").removeprefix("postgres.")
-        if (not re.fullmatch("[a-z0-9]{20}", project) or not values.get("SUPABASE_SECRET_KEY")
+        key = values.get("SUPABASE_SECRET_KEY", "")
+        if (db.query.get("sslmode", "require") not in ("require", "verify-ca", "verify-full")
+                or len(key) < 24 or any(ord(c) < 33 for c in key)
+                or not re.fullmatch("[a-z0-9]{20}", project)
                 or values.get("SUPABASE_URL", "").rstrip("/") != f"https://{project}.supabase.co"
                 or db.port not in (None, 5432) or not (db.host or "").endswith(".pooler.supabase.com")):
             raise RuntimeError("Expected Supabase session pooler and matching object storage")
