@@ -92,14 +92,21 @@ def test_postgres_sqlite_import_preserves_tours_jobs_stats_and_refuses_overwrite
         "tour_releases": dict(id="tour-release", tour_id="tour", revision=3,
                               snapshot={"name": "Tên công khai", "stops": [{"poi_release_id": "release"}]},
                               is_current=True, created_at=stamp),
+        "journey_events": dict(id="journey", run_id="a" * 32, session_hash="visit", tour_id="tour",
+                               release_id="tour-release", kind="tour_started", poi_id="", recorded_at=stamp),
+        "rate_limits": dict(key="b" * 64, window_start=1000, attempts=2),
     }
     try:
         with source.begin() as connection:
             for name, values in rows.items():
                 connection.execute(source_meta.tables[name].insert().values(**values))
             connection.execute(source_meta.tables["pois"].update().values(image_id="image"))
-            before = {name: connection.execute(table.select()).mappings().all()
+            before = {name: [dict(row) for row in connection.execute(table.select()).mappings()]
                       for name, table in source_meta.tables.items() if name != "alembic_version"}
+        # Raw inserts left the projections blank; the importer rebuilds them.
+        assert before["pois"][0]["search_text"] == "" == before["content_releases"][0]["search_text"]
+        before["pois"][0]["search_text"] = "sai gon quan 1"
+        before["content_releases"][0]["search_text"] = "ban da duyet"
 
         def encode(value):
             if isinstance(value, datetime):

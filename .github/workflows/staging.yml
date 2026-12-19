@@ -19,7 +19,7 @@ jobs:
       sha: ${{ steps.gate.outputs.sha }}
       ci_run_id: ${{ steps.gate.outputs.ci_run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -29,11 +29,73 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-  deploy:
+  rehearse:
+    name: Rehearse release on disposable PostgreSQL
     needs: provenance
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: staging
-      release_sha: ${{ needs.provenance.outputs.sha }}
-      ci_run_id: ${{ needs.provenance.outputs.ci_run_id }}
-    secrets: inherit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RELEASE_SHA: ${{ needs.provenance.outputs.sha }}
+      CI_RUN_ID: ${{ needs.provenance.outputs.ci_run_id }}
+      QUAN1_IGNORE_LOCAL_ENV: '1'
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://ci:disposable-ci-only@127.0.0.1:5432/quan1_ci
+      MEDIA_STORAGE_DRIVER: local
+      AI_MODE: worker
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: quan1_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d quan1_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.provenance.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.4'
+          python-version: '3.12'
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.provenance.outputs.sha }}
+          path: .runtime/release
+          run-id: ${{ needs.provenance.outputs.ci_run_id }}
+          github-token: ${{ github.token }}
+      - run: node scripts/release/release-bundle.mjs verify
+      - run: uv sync --locked --no-dev
+        working-directory: services/backend
+      - name: Migrate twice and check the compiled site with the API
+        run: |
+          set -eu
+          export STATIC_ROOT="$PWD/.runtime/release/site"
+          cd services/backend
+          .venv/bin/alembic upgrade head
+          .venv/bin/alembic upgrade head
+          .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8012 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          cd ../..
+          python scripts/checks/smoke.py --origin http://127.0.0.1:8012 --release "$RELEASE_SHA" --no-tiles --allow-empty
+          python scripts/release/release_control.py staging-receipt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-receipt
+          path: .runtime/receipt.json
+          if-no-files-found: error
+          retention-days: 30

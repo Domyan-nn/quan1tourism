@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -75,6 +76,7 @@ class Poi(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
     name: Mapped[str] = mapped_column(String(180))
     address: Mapped[str] = mapped_column(String(300), default="")
+    search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     short_description: Mapped[str] = mapped_column(Text, default="", server_default="")
     view_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     listen_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
@@ -190,6 +192,7 @@ class Release(Base):
     poi_id: Mapped[str] = mapped_column(ForeignKey("pois.id"), index=True)
     revision: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict] = mapped_column(JSON)
+    search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (UniqueConstraint("poi_id", "revision", name="unique_release_revision"),)
@@ -235,6 +238,43 @@ class TourRelease(Base):
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (UniqueConstraint("tour_id", "revision", name="unique_tour_release_revision"),)
+
+
+class RateLimit(Base):
+    __tablename__ = "rate_limits"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_start: Mapped[int] = mapped_column(BigInteger, index=True)
+    attempts: Mapped[int] = mapped_column(Integer)
+
+
+class JourneyEvent(Base):
+    __tablename__ = "journey_events"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(32), index=True)
+    session_hash: Mapped[str] = mapped_column(String(64))
+    tour_id: Mapped[str] = mapped_column(ForeignKey("tours.id"), index=True)
+    release_id: Mapped[str] = mapped_column(ForeignKey("tour_releases.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    poi_id: Mapped[str] = mapped_column(String(32), default="")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    __table_args__ = (
+        UniqueConstraint("session_hash", "run_id", "release_id", "kind", "poi_id", name="unique_journey_step"),
+        CheckConstraint("kind IN ('tour_started','stop_completed','tour_completed','playback_error')",
+                        name="valid_journey_kind"),
+    )
+
+
+@event.listens_for(Poi, "before_insert")
+@event.listens_for(Poi, "before_update")
+def update_poi_search(mapper, connection, target):
+    from .search import poi_search_text
+    target.search_text = poi_search_text(target.name, target.address)
+
+
+@event.listens_for(Release, "before_insert")
+def update_release_search(mapper, connection, target):
+    from .search import release_search_text
+    target.search_text = release_search_text(target.snapshot)
 
 
 class Audit(Base):

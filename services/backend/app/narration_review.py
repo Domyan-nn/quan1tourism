@@ -100,14 +100,14 @@ def mark_reviewed(poi, user, db):
     poi.narration_meta = meta
 
 
-def review_states(poi, db, jobs=None):
+def review_states(poi, db, jobs=None, language_rows=None):
     pending = {}
     for job in jobs if jobs is not None else jobs_for(db, poi.id):
         code = job.payload.get("locale")
         if code not in pending and pending_result(job, poi):
             pending[code] = job.id
     states = {}
-    for language in languages(db):
+    for language in language_rows if language_rows is not None else languages(db):
         code = language.code
         tr = poi.translations.get(code, {})
         meta = (poi.narration_meta or {}).get(code, {})

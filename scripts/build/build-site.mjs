@@ -1,5 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
+if (process.env.WORKERS_CI === "1" || process.env.WORKERS_CI_BUILD_UUID) {
+  throw new Error("Automatic Workers Builds deployment disabled. Promote the verified Actions artifact.");
+}
 if (process.argv.includes("--cloudflare")) process.env.VITE_MAP_TILE_URL = "/map-tiles/{z}/{x}/{y}.png";
 
 // One artifact works on Render or Cloudflare Pages: visitors /, administration /admin/.

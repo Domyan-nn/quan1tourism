@@ -4,12 +4,8 @@ services:
     name: quan1-tourism-api
     runtime: docker
     autoDeployTrigger: "off"
-    plan: starter
+    plan: free
     healthCheckPath: /api/v1/health/ready
-    disk:
-      name: quan1-media
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: APP_ENV
         value: production
@@ -18,7 +14,9 @@ services:
       - key: AI_MODE
         value: worker
       - key: MEDIA_ROOT
-        value: /var/data/media
+        value: /tmp/quan1-media
+      - key: QUAN1_IGNORE_LOCAL_ENV
+        value: "1"
       - key: MEDIA_STORAGE_DRIVER
         value: supabase
       - key: SUPABASE_STORAGE_BUCKET

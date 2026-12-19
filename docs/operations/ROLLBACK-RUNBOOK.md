@@ -1,7 +1,7 @@
 # Rollback ứng dụng và phục hồi dữ liệu
 
 Không tự `alembic downgrade`, không restore đè DB đang chạy. Rollback ứng dụng và khôi phục dữ liệu là hai quy trình riêng.
-Nhiệm vụ này không deploy/rollback cloud hoặc ghi dữ liệu production. Đối chiếu tên danh mục từ xa chỉ dùng SELECT, lượt xác minh cuối trong transaction READ ONLY.
+Với schema 0014, bản 31316c9 yêu cầu đúng 0013 và trả 503 sau nâng cấp. Không rollback về bản đó khi DB ở 0014. Giữ nguyên DB và ảnh, dùng bản sửa tiến tương thích 0014. Nếu chỉ lỗi giao diện, phục hồi bản Worker đã kiểm chứng tương thích với API hiện tại. Xem [runbook phát hành](DEPLOYMENT-RUNBOOK.md) để kiểm tra bản sao có PostGIS.
 
 ## Rollback ứng dụng
 
@@ -58,6 +58,25 @@ Sao lưu toàn bộ media bền vững cùng mốc dữ liệu; nếu không có
 5. Nếu production cần restore thực tế, owner phải có quyết định incident riêng, maintenance/write freeze,
    kế hoạch bảo toàn dữ liệu phát sinh sau backup, cutover có thể quay lại và kiểm tra toàn bộ media/AI queue.
    Runbook này **không** cho phép tự restore/downgrade production.
+
+### Công cụ diễn tập
+
+`scripts/database/restore_drill.py` tự động hóa bước 2–4 phần database: kiểm tra SHA256 và `pg_restore --list`,
+tạo **DB mới tên `quan1_restore_drill_<thời điểm>`**, restore với `--exit-on-error --single-transaction`, so số dòng và
+checksum từng bảng, revision Alembic, RLS và ràng buộc, chạy readiness/list API trên bản sao (không bật worker), đo thời gian,
+rồi chỉ xóa đúng DB nó tạo. Không bao giờ restore đè DB có sẵn. Media và Supabase auth/storage không nằm trong công cụ này.
+
+```powershell
+# Cluster PostgreSQL tạm + dữ liệu tổng hợp; không chạm DB nào khác
+services/backend/.venv/Scripts/python.exe scripts/database/restore_drill.py --disposable
+# Archive thật (ví dụ từ migrate_cloud.py) vào server rehearsal; URL chỉ qua biến môi trường
+$env:RESTORE_DRILL_SERVER_URL = "<rehearsal server URL>"
+services/backend/.venv/Scripts/python.exe scripts/database/restore_drill.py --archive .runtime/backups/<file>.dump
+```
+
+Lần chạy `--disposable` ngày 09/11/2026 (PostgreSQL 18, schema 0014): 22 bảng, 95 dòng khớp số dòng và checksum với nguồn,
+RLS bật trên 22 bảng, 0 ràng buộc chưa xác thực, 5 API đọc trả 200; restore 0,34 s, tổng 4,52 s. Đây là dữ liệu tổng hợp,
+không phải bằng chứng restore backup production hay RTO thực tế.
 
 Giới hạn: CI đã có rehearsal migration/data preservation, không phải bằng chứng restore backup production.
 Version/retention Cloudflare và khả năng rollback Render phải kiểm tra trong dashboard trước release.

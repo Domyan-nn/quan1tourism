@@ -58,6 +58,27 @@ def gate_staging(run_id, receipt):
     return result
 
 
+def check_head():
+    repo = os.environ["GITHUB_REPOSITORY"]
+    branch = quote(os.environ["DEFAULT_BRANCH"], safe="")
+    current = api("github", f"/repos/{repo}/commits/{branch}")
+    if current["sha"] != os.environ["RELEASE_SHA"]:
+        raise RuntimeError("Default branch moved since the release was tested")
+
+
+def staging_receipt():
+    data = Path(".runtime/release/manifest.json").read_bytes()
+    manifest = json.loads(data)
+    if manifest["release"] != os.environ["RELEASE_SHA"]:
+        raise RuntimeError("Staged release mismatch")
+    write(".runtime/receipt.json", {
+        "environment": "staging", "target": "disposable-postgresql",
+        "release": manifest["release"], "ci_run_id": os.environ["CI_RUN_ID"],
+        "staging_run_id": os.environ["GITHUB_RUN_ID"], "schema_revision": manifest["schema_revision"],
+        "bundle_sha256": hashlib.sha256(data).hexdigest(), "timestamp": datetime.now(timezone.utc).isoformat(),
+    })
+
+
 def service_path():
     service = os.environ["RENDER_SERVICE_ID"]
     if not re.fullmatch(r"srv-[A-Za-z0-9]+", service):
@@ -72,9 +93,9 @@ def render_preflight():
     service = api("render", path)
     details = service["serviceDetails"]
     runtime = details.get("runtime", details.get("env"))
-    if (service.get("autoDeploy") not in {"no", False} or runtime not in {"docker", "python"}
+    if (service.get("autoDeploy") not in {"no", False} or runtime not in {"docker", "python", "node"}
             or service.get("autoDeployTrigger") in {"commit", "checksPass"}):
-        raise RuntimeError("Render must use the reviewed Git-backed Docker/Python service with Auto-Deploy disabled")
+        raise RuntimeError("Render must use the reviewed Git-backed service with Auto-Deploy disabled")
     specific = details.get("envSpecificDetails", {})
     if (service.get("preDeployCommand") or details.get("preDeployCommand") or specific.get("preDeployCommand")
             or specific.get("dockerCommand") or details.get("dockerCommand")):
@@ -83,6 +104,18 @@ def render_preflight():
             or specific.get("buildCommand") != "uv sync --frozen --no-dev"
             or specific.get("startCommand") != "uv run --frozen --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT"):
         raise RuntimeError("Native Python build/start commands must match the locked, migration-free runbook")
+    # The existing Free service is classified as Node by Render, but runs Python.
+    # Only the reviewed root and pinned commands are accepted for this service.
+    if runtime == "node" and (service.get("rootDir") != "services/backend"
+            or specific.get("buildCommand") != "python -m pip install uv==0.13.4 && python -m uv sync --locked --no-dev"
+            or specific.get("startCommand") != ".venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT"):
+        raise RuntimeError("Unexpected Render build or startup command")
+    if os.environ.get("RELEASE_ENVIRONMENT") == "production" and (
+            details.get("plan") != "free" or details.get("url") != os.environ["BACKEND_ORIGIN"].rstrip("/")
+            or service.get("repo", "").removesuffix(".git") != "https://github.com/" + os.environ["GITHUB_REPOSITORY"]
+            or service.get("branch") != os.environ["GITHUB_REF_NAME"] or service.get("suspended") != "not_suspended"
+            or details.get("healthCheckPath") != "/api/v1/health/ready"):
+        raise RuntimeError("Unreviewed Render plan, health check, source or target")
     # Inspect secrets only in memory: never persist/log environment API responses.
     variables = api("render", path + "/env-vars?limit=100")
     values = {item["envVar"]["key"]: item["envVar"]["value"] for item in variables}
@@ -90,6 +123,18 @@ def render_preflight():
         raise RuntimeError("Render database differs from the approved migration target")
     expected = {"APP_ENV": "production", "COOKIE_SECURE": "true", "AI_MODE": "worker",
                 "QUAN1_IGNORE_LOCAL_ENV": "1", "MEDIA_ROOT": os.environ["EXPECTED_MEDIA_ROOT"]}
+    if os.environ.get("RELEASE_ENVIRONMENT") == "production":
+        expected.update(MEDIA_STORAGE_DRIVER="supabase", SUPABASE_STORAGE_BUCKET="place-images")
+        from sqlalchemy.engine import make_url
+        db = make_url(values["DATABASE_URL"])
+        project = (db.username or "").removeprefix("postgres.")
+        key = values.get("SUPABASE_SECRET_KEY", "")
+        if (db.query.get("sslmode", "require") not in ("require", "verify-ca", "verify-full")
+                or len(key) < 24 or any(ord(c) < 33 for c in key)
+                or not re.fullmatch("[a-z0-9]{20}", project)
+                or values.get("SUPABASE_URL", "").rstrip("/") != f"https://{project}.supabase.co"
+                or db.port not in (None, 5432) or not (db.host or "").endswith(".pooler.supabase.com")):
+            raise RuntimeError("Expected Supabase session pooler and matching object storage")
     if any(values.get(key) != value for key, value in expected.items()) or values.get("RELEASE_SHA"):
         raise RuntimeError("Render runtime/media settings differ from the reviewed environment")
     del values, variables
@@ -162,7 +207,8 @@ def receipt(environment):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["gate-ci", "gate-staging", "render-preflight", "render-deploy", "worker-state", "receipt"])
+    parser.add_argument("action", choices=["gate-ci", "gate-staging", "render-preflight", "render-deploy",
+                                          "worker-state", "receipt", "check-head", "staging-receipt"])
     parser.add_argument("--run-id")
     parser.add_argument("--output")
     parser.add_argument("--environment", choices=["staging", "production"])
@@ -173,6 +219,10 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for key, value in result.items():
                 output.write(f"{key}={value}\n")
+    elif args.action == "check-head":
+        check_head()
+    elif args.action == "staging-receipt":
+        staging_receipt()
     elif args.action == "render-preflight":
         render_preflight()
     elif args.action == "render-deploy":

@@ -35,7 +35,7 @@ def test_tour_migration_preserves_0012_data_and_matches_models(tmp_path, monkeyp
     command.upgrade(config, "head")
     command.upgrade(config, "head")
     with engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0013"
+        assert connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar() == "0014"
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
         for name, rows in before.items():

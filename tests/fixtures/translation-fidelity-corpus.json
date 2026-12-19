@@ -1,0 +1,24 @@
+{
+  "version": "synthetic-fidelity-v1",
+  "notice": "Original synthetic fixtures for fidelity checks only. They are not verified tourism facts or production content; numbers and descriptions are invented.",
+  "sources": [
+    {
+      "id": "numbers",
+      "title": "Khu trưng bày thử nghiệm",
+      "text": "Khu trưng bày thử nghiệm có 3 tầng và 12 phòng nhỏ. Theo tài liệu mẫu, tòa nhà được dựng năm 1925 và sửa lại năm 1998. Mỗi phòng đặt khoảng 40 hiện vật mẫu, còn hành lang chính rộng 2,5 mét. Bài giới thiệu này không nêu giá vé hoặc giờ mở cửa. Khách nên đi theo bảng chỉ dẫn và giữ yên lặng khi xem hiện vật.",
+      "names": []
+    },
+    {
+      "id": "streets",
+      "title": "Điểm hẹn thử nghiệm",
+      "text": "Điểm hẹn thử nghiệm nằm ở số 25 đường Lê Thánh Tôn, gần ngã tư Nguyễn Huệ và Đồng Khởi. Theo tài liệu mẫu, nhóm hướng dẫn đón khách lúc 8 giờ và đi bộ khoảng 10 phút tới quảng trường. Trên đường đi có 2 điểm dừng ngắn để đọc bảng thông tin. Các tên đường cần được giữ nguyên khi dịch. Bài viết không khẳng định lịch trình này áp dụng mỗi ngày.",
+      "names": ["Lê Thánh Tôn", "Nguyễn Huệ", "Đồng Khởi"]
+    },
+    {
+      "id": "fair",
+      "title": "Hội chợ cộng đồng thử nghiệm",
+      "text": "Hội chợ cộng đồng thử nghiệm diễn ra trong 2 ngày tại một sân nhỏ gần đường Pasteur và đường Lý Tự Trọng. Ban tổ chức mẫu chuẩn bị 150 ghế và 8 gian hàng thủ công. Mỗi gian giới thiệu đồ làm tay của người dân trong khu phố. Tài liệu không nêu số khách dự kiến. Người tham gia được nhắc mang theo túi riêng để giảm rác thải.",
+      "names": ["Pasteur", "Lý Tự Trọng"]
+    }
+  ]
+}

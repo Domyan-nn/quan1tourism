@@ -12,7 +12,9 @@ export const onRequest = async (context: {request: Request; env: Env}): Promise<
   request.headers.delete("host");
   let upstream: Response;
   try {
-    upstream = await fetch(request, {redirect: "manual", signal: AbortSignal.timeout(30000)});
+    // A sleeping Free instance may take a minute to start. Never replay writes.
+    const timeout = request.method === "GET" || request.method === "HEAD" ? 85000 : 30000;
+    upstream = await fetch(request, {redirect: "manual", signal: AbortSignal.timeout(timeout)});
   } catch {
     return new Response("API unavailable", {status: 502, headers: {"Cache-Control": "no-store"}});
   }

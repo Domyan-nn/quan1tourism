@@ -59,7 +59,13 @@ def main():
         raise RuntimeError("Require full RELEASE_SHA and an opaque backup inventory reference (no signed URL).")
     if os.getenv("MIGRATION_APPROVED") != "true":
         raise RuntimeError("Migration requires the environment's backup/schema review attestation.")
+    if os.getenv("RELEASE_ENVIRONMENT") != "production":
+        raise RuntimeError("Release migrations require explicit production configuration.")
+    from release_preflight import check_backup, database_identity
+    check_backup(os.environ)
     url = database_url(os.environ.get("DATABASE_URL", ""), production=True)
+    if database_identity(url) != os.environ["DATABASE_IDENTITY"]:
+        raise RuntimeError("Backup and migration targets differ.")
     result = migrate(url, release, backup, args.output)
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Migration completed; revision evidence saved.")

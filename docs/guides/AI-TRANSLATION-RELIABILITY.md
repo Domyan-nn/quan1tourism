@@ -164,3 +164,22 @@ PostgreSQL local 18.6, migration rehearsal từ base/0007/0008/0009 lên 0010. P
 5. Rollback: ngừng nhận job AI mới, dừng worker mới theo quy trình vận hành, trả backend/frontend/worker về bộ phiên bản tương thích. Không rollback dữ liệu hoặc xóa metadata/history. Bản cũ có lỗ hổng completed giả, nên không bật dịch trở lại trên bản cũ chỉ vì rollback thành công. Nội dung đã công khai tiếp tục theo snapshot hiện có.
 
 Để cải thiện sinh nội dung, bước tiếp theo là kiểm tra template/runtime Qwen đang cài trong một thử nghiệm tách biệt có log request, thay từng yếu tố và giữ nguyên corpus. Nếu vẫn không đạt, có thể xin phép benchmark riêng [qwen2.5:3b/7b](https://ollama.com/library/qwen2.5) (weights khoảng 1,9/4,7GB) hoặc một model instruct đa ngôn ngữ cỡ nhỏ khác. Với RAM hệ thống khoảng 13,69 GiB, chọn bản quantized nhỏ và context 4K–8K, đo thêm RAM runtime/OS và tốc độ CPU; kích thước file không phải RAM tổng. Chưa tải hoặc kiểm chứng các lựa chọn đó; không coi chúng là bản thay thế đã nghiệm thu.
+
+## Chấm độ trung thực bản dịch — 09/11/2026
+
+Validator hiện có kiểm tra đúng ngôn ngữ và chặn chép nguồn, nhưng không xác minh tên riêng, số liệu hay ý nghĩa. Đợt này bổ sung công cụ chấm dùng cho người duyệt, không tự chấp nhận hay từ chối bản dịch:
+
+- `scripts/ai/translation_fidelity.py` (`fidelity-v2`): tên riêng (cụm từ viết hoa liên tiếp hoặc danh sách khai báo; giữ nguyên/không dấu/thiếu), số liệu (so dãy chữ số, `1.880` = `1,880`; với tiếng Anh, số viết bằng chữ chỉ bù cho số bị thiếu, không bao giờ tính là số thêm), tỉ lệ độ dài và chrF so với bản dịch tham chiếu. chrF chỉ là bằng chứng chất lượng khi bản tham chiếu do người duyệt.
+- `scripts/ai/evaluate_fidelity.py`: chạy đúng đường dịch của worker trên Ollama loopback, ghi đầu ra thô vào `.runtime`. Tiêu chí tự động để cân nhắc mở rộng một ngôn ngữ: mọi ca qua validator, không mất/thêm số nào, giữ ≥90% tên riêng. Đạt tiêu chí là điều kiện cần, không thay việc admin duyệt.
+- `scripts/ai/export_reviewed_pairs.py`: xuất cặp VI→đích từ release công khai mà cả hai ngôn ngữ đều được admin duyệt lúc công bố; ID địa điểm được băm, chỉ ghi vào `.runtime`. Dùng với `evaluate_fidelity.py --references`. **Chưa chạy trên dữ liệu thật**: repo không có tập VI/EN đã duyệt, và lượt này không đọc database cloud.
+
+Bộ thử `tests/fixtures/translation-fidelity-corpus.json` gồm 3 bài VI tổng hợp có tên đường và số liệu (không phải thông tin du lịch thật). Kết quả VI→EN trên máy này, seed 42:
+
+| Model | Qua validator | Tên riêng giữ được | Số liệu | Thời gian sinh (trung vị) | Đạt tiêu chí tự động |
+| --- | --- | --- | --- | --- | --- |
+| `qwen2.5:3b` (model worker đang cấu hình) | 3/3 | 4/5 (80%) | Lỗi ở 1/3 bài | 5,8 s | Không |
+| `qwen3:4b` | 0/3 (chép nguồn, sai ngôn ngữ) | — | — | 9,8 s | Không |
+
+Lỗi thật mà validator không bắt được, lặp lại ở cả hai lượt chạy `qwen2.5:3b`: "2,5 mét" thành "2. 5 meters" (vỡ số thập phân) và "Lý Tự Trọng" thành "Li Tri Trong"/"Li Tutrong" (sai tên đường). Ngoài ra có lỗi nghĩa chỉ người đọc mới thấy, ví dụ "Điểm hẹn thử nghiệm" thành "The Test Date Appointment", "8 giờ" thành "8 AM". Kết luận: **chưa đủ điều kiện mở dịch hàng loạt cho tiếng Anh**; giữ duyệt thủ công từng bài. Mẫu nhỏ (3 bài, 1 seed) chỉ dùng để phát hiện lỗi, không phải ước lượng tỉ lệ lỗi. Ngôn ngữ khác tiếng Anh chưa được chấm số viết bằng chữ.
+
+Tái chạy từ root: `$env:OLLAMA_MODEL="qwen2.5:3b"; services/backend/.venv/Scripts/python.exe scripts/ai/evaluate_fidelity.py --languages en`. Bằng chứng: `.runtime/translation-fidelity-20261109-093402.json` (qwen2.5:3b) và `-093421.json` (qwen3:4b).

@@ -1,7 +1,5 @@
-from collections import defaultdict, deque
 from datetime import timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import COOKIE, digest, native_digest, passwords
@@ -12,12 +10,6 @@ from test_maps_statistics import counters, published
 
 BASE = "/api/v1/native/auth"
 PAYLOAD = {"name": "Native visitor", "email": "native@example.com", "password": "Native!2026"}
-
-
-@pytest.fixture(autouse=True)
-def isolate_limits(monkeypatch):
-    monkeypatch.setattr("app.main.registration_attempts", defaultdict(deque))
-    monkeypatch.setattr("app.main.login_attempts", defaultdict(deque))
 
 
 def bearer(token):

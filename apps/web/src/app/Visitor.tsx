@@ -200,8 +200,8 @@ export function Visitor() {
         {!online && (
           <p className="notice">
             {vi
-              ? "Bạn đang ngoại tuyến. Phiên bản này cần kết nối mạng để tải nội dung."
-              : "You are offline. This version needs a connection to load content."}
+              ? "Bạn đang ngoại tuyến. Các tuyến tham quan đã tải vẫn mở được trong mục Tuyến tham quan; nội dung khác cần mạng."
+              : "You are offline. Saved tours still open under Tours; other content needs a connection."}
           </p>
         )}
         {navigation.section === "tours" ? (

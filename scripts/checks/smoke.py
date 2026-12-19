@@ -28,7 +28,9 @@ def smoke(origin, release, *, tiles=True, require_place=True, site=True, require
         for attempt in range(attempts):
             try:
                 try:
-                    result = opener.open(Request(origin + path, headers={"Cache-Control": "no-cache"}), timeout=30)
+                    result = opener.open(Request(origin + path, headers={
+                        "Cache-Control": "no-cache", "User-Agent": "Quan1-Release/1.0",
+                    }), timeout=75)
                 except HTTPError as exc:
                     result = exc
                 with result:
@@ -37,9 +39,12 @@ def smoke(origin, release, *, tiles=True, require_place=True, site=True, require
                         if attempt + 1 < attempts:
                             time.sleep(retry_delay)
                             continue
-                    assert result.status == status, f"Unexpected HTTP status for {path.split('?')[0]}"
-                    data = result.read(5_000_001)
-                    assert len(data) <= 5_000_000, "Smoke response too large"
+                    if result.status != status:
+                        print(f"Expected HTTP {status}, got {result.status} at {path.split('?')[0]}", file=sys.stderr)
+                        raise AssertionError("Unexpected HTTP status")
+                    limit = 10 * 1024 * 1024 if path.startswith("/api/v1/media/") else 5_000_000
+                    data = result.read(limit + 1)
+                    assert len(data) <= limit, "Smoke response too large"
                     if identity is not None and not identity(result.headers, data):
                         if attempt + 1 < attempts:
                             time.sleep(retry_delay)
@@ -88,6 +93,10 @@ def smoke(origin, release, *, tiles=True, require_place=True, site=True, require
     if items:
         # This explicit read-only option is covered by backend regression tests.
         private(json.loads(get("/api/v1/pois/" + quote(items[0]["id"], safe="") + "?track_view=false")[1]))
+        image_id = next((item["image_id"] for item in items if item.get("image_id")), None)
+        if image_id:
+            media, raw = get("/api/v1/media/" + quote(image_id, safe=""))
+            assert media.get_content_type().startswith("image/") and raw, "Expected public image"
     denied, _ = get("/api/v1/admin/pois", 401)
     assert "no-store" in denied.get("Cache-Control", "")
     get("/api/v1/does-not-exist", 404)

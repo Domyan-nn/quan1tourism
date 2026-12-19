@@ -17,6 +17,8 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5183",
     trace: "retain-on-failure",
+    // Page-level request mocks cannot see service-worker fetches; offline specs opt in.
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
   },
   projects: [

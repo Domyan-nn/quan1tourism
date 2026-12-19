@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { assessAudit, patchSource, policy, verifyForgePatch } from "../../scripts/security/security-audit.mjs";
+import { assessAudit } from "../../scripts/security/security-audit.mjs";
 
 const require = createRequire(import.meta.url);
-const proof = { node: "node_modules/node-forge", version: policy.version, sha256: policy.patchedSha256 };
-
 function auditFixture() {
   const item = (name, via, node = `node_modules/${name}`) => ({ name, severity: "high", via, nodes: [node] });
   return {
     auditReportVersion: 2,
     vulnerabilities: {
       "node-forge": item("node-forge", [{ name: "node-forge", dependency: "node-forge",
-        url: policy.advisory, severity: "high", range: "<=1.4.0" }]),
+        url: "https://github.com/advisories/GHSA-86w9-cpqp-85rv", severity: "high", range: "<=1.4.0" }]),
       "@expo/code-signing-certificates": item("@expo/code-signing-certificates", ["node-forge"]),
       "@expo/cli": item("@expo/cli", ["node-forge", "@expo/code-signing-certificates"], "node_modules/expo/node_modules/@expo/cli"),
       expo: item("expo", ["@expo/cli"]),
@@ -23,14 +20,14 @@ function auditFixture() {
   };
 }
 
-test("backport verifies installed bytes and both Expo consumers; applying it again is safe", () => {
-  assert.deepEqual(verifyForgePatch(), proof);
-  const patched = readFileSync(require.resolve("node-forge/lib/rsa.js"), "utf8");
-  const original = patched.replace(policy.after, policy.before);
-  assert.equal(patchSource(original, "1.4.0"), patched);
-  assert.equal(patchSource(patched, "1.4.0"), patched);
-  assert.throws(() => patchSource(original + "\n", "1.4.0"), /Unknown node-forge/);
-  assert.throws(() => patchSource(original, "1.4.1"), /changes version/);
+test("Expo consumers use the same upstream release as the workspace", () => {
+  const mobile = createRequire(new URL("../../apps/mobile/package.json", import.meta.url));
+  const cli = createRequire(createRequire(mobile.resolve("expo/package.json")).resolve("@expo/cli/package.json"));
+  const certificates = createRequire(cli.resolve("@expo/code-signing-certificates/package.json"));
+  for (const consumer of [cli, certificates]) {
+    assert.equal(consumer.resolve("node-forge"), require.resolve("node-forge"));
+    assert.equal(consumer("node-forge/package.json").version, require("../../package.json").overrides["node-forge"]);
+  }
 });
 
 test("RSA rejects nested DigestAlgorithm garbage and still verifies valid signatures and Expo certificates", () => {
@@ -67,28 +64,23 @@ test("RSA rejects nested DigestAlgorithm garbage and still verifies valid signat
   assert.equal(keys.publicKey.verify(digestFor("changed payload"), forge.util.decode64(signature)), false);
 });
 
-test("only the exact advisory and its existing dependency chain are mitigated with verified patch proof", () => {
-  const result = assessAudit(auditFixture(), proof);
-  assert.equal(result.mitigated.length, 4);
-  assert.deepEqual(result.blocked, []);
-  for (const invalidProof of [undefined, { ...proof, sha256: "wrong" }, { ...proof, version: "1.3.0" }]) {
-    assert.equal(assessAudit(auditFixture(), invalidProof).blocked.length, 4);
-  }
+test("the former advisory and all its transitive findings now block without exceptions", () => {
+  assert.equal(assessAudit(auditFixture()).blocked.length, 4);
 });
 
 test("a new advisory on node-forge or a second unpatched copy blocks its entire dependency chain", () => {
   const report = auditFixture();
   report.vulnerabilities["node-forge"].via.push({ name: "node-forge", dependency: "node-forge",
     url: "https://github.com/advisories/GHSA-new-issue", severity: "high", range: "<=1.4.0" });
-  assert.equal(assessAudit(report, proof).blocked.length, 4);
+  assert.equal(assessAudit(report).blocked.length, 4);
   const duplicate = auditFixture();
   duplicate.vulnerabilities["node-forge"].nodes.push("node_modules/other/node_modules/node-forge");
-  assert.equal(assessAudit(duplicate, proof).blocked.length, 4);
+  assert.equal(assessAudit(duplicate).blocked.length, 4);
   const escalated = auditFixture();
   escalated.vulnerabilities["node-forge"].severity = "critical";
   escalated.metadata.vulnerabilities.high--;
   escalated.metadata.vulnerabilities.critical++;
-  assert.equal(assessAudit(escalated, proof).blocked.length, 4);
+  assert.equal(assessAudit(escalated).blocked.length, 4);
 });
 
 test("new high/critical findings are blocked while the existing moderate threshold is preserved", () => {
@@ -98,19 +90,19 @@ test("new high/critical findings are blocked while the existing moderate thresho
       via: [{ name: "other", url: "https://example.com/new-advisory", severity: level }] };
     report.metadata.vulnerabilities[level]++;
     report.metadata.vulnerabilities.total++;
-    assert.deepEqual(assessAudit(report, proof).blocked, level === "moderate" ? [] : ["other"]);
+    assert.deepEqual(assessAudit(report).blocked, [...Object.keys(auditFixture().vulnerabilities), ...(level === "moderate" ? [] : ["other"])]);
   }
 });
 
 test("unknown dependency chains, cycles, incomplete reports and registry errors fail closed", () => {
   const cycle = auditFixture();
   cycle.vulnerabilities["@expo/cli"].via = ["expo"];
-  assert.deepEqual(assessAudit(cycle, proof).blocked.sort(), ["@expo/cli", "expo"]);
+  assert.deepEqual(assessAudit(cycle).blocked.sort(), Object.keys(auditFixture().vulnerabilities).sort());
   const unknown = auditFixture();
   unknown.vulnerabilities["@expo/cli"].via.push("missing");
-  assert.deepEqual(assessAudit(unknown, proof).blocked.sort(), ["@expo/cli", "expo"]);
+  assert.deepEqual(assessAudit(unknown).blocked.sort(), Object.keys(auditFixture().vulnerabilities).sort());
   for (const report of [{}, { error: { code: "ENOTFOUND" } }, { ...auditFixture(), auditReportVersion: 3 },
     { ...auditFixture(), metadata: { vulnerabilities: { total: 0 } } }]) {
-    assert.throws(() => assessAudit(report, proof));
+    assert.throws(() => assessAudit(report));
   }
 });
