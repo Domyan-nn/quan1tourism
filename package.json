@@ -7,7 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "postinstall": "node scripts/security/security-audit.mjs patch",
     "test:security": "node --test tests/unit/security-audit.test.mjs",
     "audit:security": "npm run test:security && node scripts/security/security-audit.mjs audit",
     "start:local": "node scripts/dev/dev.mjs",
@@ -37,11 +36,11 @@
     "node": ">=22.22.0"
   },
   "overrides": {
-    "undici": "7.30.1",
     "zod": "4.6.7",
     "@expo/ngrok": {
       "uuid": "11.1.1"
-    }
+    },
+    "node-forge": "1.4.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
@@ -52,8 +51,8 @@
     "@vitejs/plugin-react": "^5.1.4",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
-    "vite": "^7.3.1",
-    "wrangler": "^4.152.0"
+    "vite": "7.3.8",
+    "wrangler": "4.176.0"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.0",

@@ -46,6 +46,73 @@ def test_production_requires_successful_staging_of_the_same_ci(monkeypatch, trus
         control.gate_staging("456", receipt | {"release": "b" * 40})
 
 
+def test_disposable_staging_records_only_matching_manifest(monkeypatch, tmp_path):
+    import hashlib
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RELEASE_SHA", "a" * 40)
+    monkeypatch.setenv("GITHUB_RUN_ID", "456")
+    monkeypatch.setenv("CI_RUN_ID", "123")
+    manifest = Path(".runtime/release/manifest.json")
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"release": "a" * 40, "schema_revision": "0014"}))
+    control.staging_receipt()
+    data = json.loads(Path(".runtime/receipt.json").read_text())
+    assert data["bundle_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert (data["staging_run_id"], data["ci_run_id"], data["target"]) == ("456", "123", "disposable-postgresql")
+    monkeypatch.setenv("RELEASE_SHA", "b" * 40)
+    with pytest.raises(RuntimeError):
+        control.staging_receipt()
+
+
+def test_newer_default_branch_blocks_superseded_release(monkeypatch, trusted):
+    monkeypatch.setenv("RELEASE_SHA", trusted["head_sha"])
+    monkeypatch.setattr(control, "api", lambda *_: {"sha": trusted["head_sha"]})
+    control.check_head()
+    monkeypatch.setenv("RELEASE_SHA", "b" * 40)
+    with pytest.raises(RuntimeError):
+        control.check_head()
+
+
+def test_render_free_service_needs_locked_python_and_matching_storage(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    url = "postgresql://postgres.abcdefghijklmnopqrst@region.pooler.supabase.com:5432/postgres"
+    settings = {"RENDER_SERVICE_ID": "srv-test", "RELEASE_ENVIRONMENT": "production",
+                "BACKEND_ORIGIN": "https://backend.test", "GITHUB_REPOSITORY": "owner/repo",
+                "GITHUB_REF_NAME": "main", "EXPECTED_MEDIA_ROOT": "/tmp/media",
+                "DATABASE_IDENTITY": preflight.database_identity(url)}
+    for key, value in settings.items():
+        monkeypatch.setenv(key, value)
+    commands = {"buildCommand": "python -m pip install uv==0.13.4 && python -m uv sync --locked --no-dev",
+                "startCommand": ".venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT"}
+    details = {"runtime": "node", "plan": "free", "url": settings["BACKEND_ORIGIN"],
+               "healthCheckPath": "/api/v1/health/ready", "envSpecificDetails": commands}
+    service = {"autoDeploy": "no", "rootDir": "services/backend", "serviceDetails": details,
+               "suspended": "not_suspended", "branch": "main", "repo": "https://github.com/owner/repo"}
+    values = {"DATABASE_URL": url, "MEDIA_STORAGE_DRIVER": "supabase", "SUPABASE_STORAGE_BUCKET": "place-images",
+              "SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co", "SUPABASE_SECRET_KEY": "fixture",
+              "APP_ENV": "production", "COOKIE_SECURE": "true", "AI_MODE": "worker",
+              "QUAN1_IGNORE_LOCAL_ENV": "1", "MEDIA_ROOT": "/tmp/media"}
+
+    def api(_, path):
+        if "env-vars" in path:
+            return [{"envVar": {"key": key, "value": value}} for key, value in values.items()]
+        if "deploys" in path:
+            return [{"deploy": {"id": "dep-before", "status": "live", "commit": {"id": "b" * 40}}}]
+        return service
+
+    monkeypatch.setattr(control, "api", api)
+    control.render_preflight()
+    for obj, key, bad in [(details, "plan", "starter"), (service, "branch", "fork"),
+                          (commands, "buildCommand", "alembic upgrade head"),
+                          (values, "MEDIA_STORAGE_DRIVER", "local"),
+                          (values, "SUPABASE_URL", "https://other.supabase.co")]:
+        with monkeypatch.context() as ctx:
+            ctx.setitem(obj, key, bad)
+            with pytest.raises(RuntimeError):
+                control.render_preflight()
+
+
 @pytest.mark.parametrize("terminal", ["live", "build_failed", "pre_deploy_failed", "update_failed", "canceled", "deactivated", "wrong_commit"])
 def test_render_waits_for_live_and_checks_commit(monkeypatch, tmp_path, terminal):
     monkeypatch.chdir(tmp_path)

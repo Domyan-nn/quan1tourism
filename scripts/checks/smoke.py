@@ -28,7 +28,9 @@ def smoke(origin, release, *, tiles=True, require_place=True, site=True, require
         for attempt in range(attempts):
             try:
                 try:
-                    result = opener.open(Request(origin + path, headers={"Cache-Control": "no-cache"}), timeout=30)
+                    result = opener.open(Request(origin + path, headers={
+                        "Cache-Control": "no-cache", "User-Agent": "Quan1-Release/1.0",
+                    }), timeout=75)
                 except HTTPError as exc:
                     result = exc
                 with result:
